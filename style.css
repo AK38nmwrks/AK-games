@@ -134,24 +134,39 @@ a {
     place-items: center;
 }
 
+
 .orb {
     width: 360px;
     height: 360px;
-    border: 2px solid #9147ff55;
+    border: 2px solid #9147ff88;
     border-radius: 50%;
     box-shadow:
-        0 0 60px #9147ff22,
-        inset 0 0 60px #9147ff11;
+        0 0 60px #9147ff33,
+        inset 0 0 60px #9147ff18;
     position: relative;
+    display: grid;
+    place-items: center;
+}
+
+.orb span {
+    font-size: 125px;
+    font-weight: 900;
+    letter-spacing: -12px;
+    color: #f5f3fa;
+    text-shadow:
+        0 0 15px #9147ff55,
+        0 0 40px #9147ff66;
+    z-index: 2;
 }
 
 .orb::before {
     content: "";
     position: absolute;
     inset: 45px -35px;
-    border: 2px solid #a855f788;
+    border: 3px solid #a855f7;
     border-radius: 50%;
     transform: rotate(-35deg);
+    box-shadow: 0 0 20px #9147ff88;
 }
 
 /* GAMES */
