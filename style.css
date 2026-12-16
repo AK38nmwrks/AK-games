@@ -134,7 +134,6 @@ a {
     place-items: center;
 }
 
-
 .orb {
     width: 360px;
     height: 360px;
@@ -148,15 +147,16 @@ a {
     place-items: center;
 }
 
-.orb span {
+.orb::after {
+    content: "AK";
+    position: absolute;
     font-size: 125px;
     font-weight: 900;
     letter-spacing: -12px;
     color: #f5f3fa;
     text-shadow:
-        0 0 15px #9147ff55,
-        0 0 40px #9147ff66;
-    z-index: 2;
+        0 0 15px #9147ff88,
+        0 0 40px #9147ff99;
 }
 
 .orb::before {
@@ -168,6 +168,8 @@ a {
     transform: rotate(-35deg);
     box-shadow: 0 0 20px #9147ff88;
 }
+
+
 
 /* GAMES */
 
