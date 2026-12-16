@@ -5,100 +5,306 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>AK Games — Discover Your Next Game</title>
-    <meta name="description" content="Découvrez les jeux originaux créés par AK Games.">
+    <title>AK Games — Enter New Worlds</title>
+    <meta name="description" content="Explorez les univers et les jeux originaux créés par AK Games.">
+
+    <meta name="theme-color" content="#08070d">
 
     <link rel="stylesheet" href="style.css">
 </head>
 
 <body>
 
+    <!-- NAVIGATION -->
     <header class="navbar">
-        <a href="#" class="brand">AK GAMES</a>
+        <a href="#home" class="brand">
+            <span class="brand-icon">AK</span>
+            <span>AK<span class="brand-accent">GAMES</span></span>
+        </a>
 
-        <nav>
+        <nav class="nav-links">
+            <a href="#home">Accueil</a>
+            <a href="#games">Nos jeux</a>
+            <a href="#about">Le studio</a>
+        </nav>
+
+        <a href="#games" class="nav-button">
+            EXPLORER <span>↗</span>
+        </a>
+    </header>
+
+
+    <main>
+
+        <!-- HERO -->
+        <section class="hero" id="home">
+
+            <div class="hero-background">
+                <div class="hero-glow"></div>
+                <div class="hero-grid"></div>
+            </div>
+
+            <div class="hero-content">
+
+                <div class="hero-status">
+                    <span class="status-dot"></span>
+                    STUDIO INDÉPENDANT
+                </div>
+
+                <h1>
+                    PLAY BEYOND<br>
+                    <span>LIMITS.</span>
+                </h1>
+
+                <p class="hero-description">
+                    Des mondes à explorer.<br>
+                    Des expériences à vivre.<br>
+                    Une vision : créer des jeux différents.
+                </p>
+
+                <div class="hero-actions">
+                    <a href="#games" class="main-button">
+                        DÉCOUVRIR NOS JEUX
+                        <span>↗</span>
+                    </a>
+
+                    <a href="#about" class="secondary-button">
+                        EN SAVOIR PLUS
+                    </a>
+                </div>
+
+                <div class="hero-platforms">
+                    <span>DES EXPÉRIENCES PENSÉES POUR</span>
+                    <div>
+                        <span>PC</span>
+                        <span>WEB</span>
+                        <span>MOBILE</span>
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="hero-visual">
+                <div class="visual-orbit orbit-one"></div>
+                <div class="visual-orbit orbit-two"></div>
+                <div class="visual-orbit orbit-three"></div>
+
+                <div class="visual-core">
+                    <span>AK</span>
+                    <div class="core-line"></div>
+                    <small>GAMES STUDIO</small>
+                </div>
+
+                <div class="visual-label label-top">
+                    <span>01</span> CREATIVE VISION
+                </div>
+
+                <div class="visual-label label-bottom">
+                    DIGITAL WORLDS <span>↗</span>
+                </div>
+            </div>
+
+            <div class="hero-bottom">
+                <span>INDEPENDENT GAME DEVELOPMENT</span>
+                <span>SCROLL TO EXPLORE ↓</span>
+            </div>
+
+        </section>
+
+
+        <!-- BANDEAU -->
+        <section class="ticker">
+            <div class="ticker-content">
+                <span>CREATE</span>
+                <i>✦</i>
+                <span>EXPLORE</span>
+                <i>✦</i>
+                <span>PLAY</span>
+                <i>✦</i>
+                <span>REPEAT</span>
+                <i>✦</i>
+                <span>CREATE</span>
+                <i>✦</i>
+                <span>EXPLORE</span>
+                <i>✦</i>
+                <span>PLAY</span>
+                <i>✦</i>
+                <span>REPEAT</span>
+            </div>
+        </section>
+
+
+        <!-- JEUX -->
+        <section class="games-section" id="games">
+
+            <div class="section-heading">
+                <div>
+                    <span class="eyebrow">THE AK COLLECTION</span>
+                    <h2>NOS <span>JEUX.</span></h2>
+                    <p>
+                        Découvrez les projets imaginés et développés
+                        par le studio.
+                    </p>
+                </div>
+
+                <div class="section-number">
+                    <span>01</span> / 02
+                </div>
+            </div>
+
+
+            <div class="games-grid">
+
+                <article class="game-card">
+
+                    <div class="game-art art-one">
+                        <div class="art-glow"></div>
+                        <span class="art-number">PROJECT 001</span>
+                        <div class="art-symbol">01</div>
+                        <span class="art-status">EN PRÉPARATION</span>
+                    </div>
+
+                    <div class="game-info">
+                        <div>
+                            <span class="game-category">AK ORIGINAL</span>
+                            <h3>PROCHAINEMENT</h3>
+                            <p>Un nouvel univers signé AK Games.</p>
+                        </div>
+                        <span class="game-arrow">↗</span>
+                    </div>
+
+                </article>
+
+
+                <article class="game-card">
+
+                    <div class="game-art art-two">
+                        <div class="art-glow"></div>
+                        <span class="art-number">PROJECT 002</span>
+                        <div class="art-symbol">02</div>
+                        <span class="art-status">EN PRÉPARATION</span>
+                    </div>
+
+                    <div class="game-info">
+                        <div>
+                            <span class="game-category">AK ORIGINAL</span>
+                            <h3>PROCHAINEMENT</h3>
+                            <p>Une nouvelle expérience à découvrir.</p>
+                        </div>
+                        <span class="game-arrow">↗</span>
+                    </div>
+
+                </article>
+
+            </div>
+
+            <div class="games-footer">
+                <span>MORE WORLDS ARE COMING.</span>
+                <span>AK GAMES © 2026</span>
+            </div>
+
+        </section>
+
+
+        <!-- STUDIO -->
+        <section class="about-section" id="about">
+
+            <div class="about-visual">
+                <div class="about-frame">
+                    <div class="about-circle"></div>
+                    <span class="about-logo">AK</span>
+                    <span class="about-caption">INDEPENDENT BY DESIGN.</span>
+                </div>
+
+                <span class="about-side-text">EST. 2026 — AK GAMES</span>
+            </div>
+
+            <div class="about-content">
+                <span class="eyebrow">BEHIND THE GAMES</span>
+
+                <h2>
+                    MORE THAN<br>
+                    JUST <span>GAMES.</span>
+                </h2>
+
+                <p>
+                    AK Games est un studio indépendant dédié
+                    à la création d'expériences vidéoludiques
+                    originales.
+
+                    Notre ambition : imaginer des univers,
+                    développer des idées et donner vie à
+                    des jeux accessibles au plus grand nombre.
+                </p>
+
+                <div class="about-divider"></div>
+
+                <div class="about-values">
+                    <div>
+                        <strong>01</strong>
+                        <span>CRÉATIVITÉ</span>
+                    </div>
+                    <div>
+                        <strong>02</strong>
+                        <span>INNOVATION</span>
+                    </div>
+                    <div>
+                        <strong>03</strong>
+                        <span>PASSION</span>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+
+
+        <!-- CALL TO ACTION -->
+        <section class="final-section">
+            <div class="final-glow"></div>
+
+            <span class="eyebrow">YOUR NEXT ADVENTURE STARTS HERE</span>
+
+            <h2>
+                READY TO<br>
+                <span>PLAY?</span>
+            </h2>
+
+            <p>
+                De nouveaux projets arrivent bientôt.
+                L'aventure AK Games ne fait que commencer.
+            </p>
+
+            <a href="#games" class="main-button">
+                EXPLORER LES PROJETS
+                <span>↗</span>
+            </a>
+        </section>
+
+    </main>
+
+
+    <!-- FOOTER -->
+    <footer class="footer">
+
+        <a href="#home" class="footer-brand">
+            AK<span>GAMES</span>
+        </a>
+
+        <div class="footer-links">
             <a href="#home">Accueil</a>
             <a href="#games">Jeux</a>
             <a href="#about">À propos</a>
-        </nav>
-    </header>
+        </div>
 
-    <main>
-        <section class="hero" id="home">
-            <div class="hero-content">
-                <span class="eyebrow">INDEPENDENT GAME STUDIO</span>
+        <div class="footer-bottom">
+            <span>AK GAMES © 2026 — TOUS DROITS RÉSERVÉS</span>
+            <span>MADE TO PLAY. <b>✦</b></span>
+        </div>
 
-                <h1>DISCOVER YOUR<br>
-                    <span>NEXT GAME.</span>
-                </h1>
-
-                <p>
-                    Des univers uniques.
-                    Des expériences originales.
-                    Créés par AK Games.
-                </p>
-
-                <a href="#games" class="main-button">
-                    EXPLORER LES JEUX
-                    <span>↗</span>
-                </a>
-            </div>
-
-           <div class="hero-decoration">
-    <div class="orb"></div>
-</div>
-</div>
-        </section>
-
-        <section class="games-section" id="games">
-            <div class="section-heading">
-                <div>
-                    <span class="eyebrow">OUR COLLECTION</span>
-                    <h2>NOS JEUX</h2>
-                </div>
-
-                <span class="game-count">01 — 02</span>
-            </div>
-
-            <div class="games-grid">
-                <article class="game-card">
-                    <div class="game-art art-one">
-                        <span>COMING SOON</span>
-                    </div>
-                    <div class="game-info">
-                        <h3>GAME 01</h3>
-                        <p>Un nouvel univers à découvrir.</p>
-                    </div>
-                </article>
-
-                <article class="game-card">
-                    <div class="game-art art-two">
-                        <span>COMING SOON</span>
-                    </div>
-                    <div class="game-info">
-                        <h3>GAME 02</h3>
-                        <p>Une expérience signée AK Games.</p>
-                    </div>
-                </article>
-            </div>
-        </section>
-
-        <section class="about-section" id="about">
-            <span class="eyebrow">WHO WE ARE</span>
-            <h2>MORE THAN<br>JUST GAMES.</h2>
-            <p>
-                AK Games est un studio indépendant
-                dédié à la création d'expériences
-                vidéoludiques originales.
-            </p>
-        </section>
-    </main>
-
-    <footer>
-        <span>AK GAMES © 2026</span>
-        <span>MADE TO PLAY.</span>
     </footer>
 
+
     <script src="script.js"></script>
+
 </body>
 </html>
