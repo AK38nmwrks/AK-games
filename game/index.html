@@ -1,0 +1,225 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AK RUSH — AK Games</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#080812;color:white;font-family:Arial,sans-serif}
+canvas{display:block}
+#hud{position:fixed;inset:0;pointer-events:none}
+.top{display:flex;justify-content:space-between;padding:22px}
+.logo{font-size:23px;font-weight:900;letter-spacing:3px}
+.speed{text-align:right;font-size:13px;color:#aaa}
+#kmh{font-size:38px;color:white;font-weight:900}
+#nitroBox{position:absolute;bottom:28px;left:50%;transform:translateX(-50%);width:220px;text-align:center}
+#nitroBar{height:9px;background:#333;border-radius:20px;overflow:hidden;margin-top:8px}
+#nitroFill{height:100%;width:100%;background:linear-gradient(90deg,#703cff,#00cfff)}
+#help{position:absolute;bottom:25px;left:22px;color:#aaa;font-size:12px;line-height:1.7}
+#message{position:absolute;top:48%;width:100%;text-align:center;font-weight:bold;font-size:13px;letter-spacing:4px;color:#a98cff}
+.controls{position:absolute;bottom:35px;right:22px;display:flex;gap:12px;pointer-events:auto}
+.controls button{width:58px;height:58px;border:1px solid #ffffff55;border-radius:50%;background:#151323cc;color:white;font-size:22px}
+#boost{border-color:#9c65ff;color:#c5a5ff}
+@media(min-width:800px){.controls{display:none}}
+</style>
+</head>
+<body>
+<div id="hud">
+ <div class="top">
+  <div class="logo">AK <span style="color:#9870ff">RUSH</span></div>
+  <div class="speed"><div id="kmh">000</div>KM/H</div>
+ </div>
+ <div id="message">CITY RACING · PROTOTYPE 0.1</div>
+ <div id="help">A / D ou ← / → : tourner<br>W / ↑ : accélérer<br>S / ↓ : freiner<br>ESPACE : NITRO</div>
+ <div id="nitroBox">NITRO <span id="nitroText">100%</span><div id="nitroBar"><div id="nitroFill"></div></div></div>
+ <div class="controls">
+  <button id="left">←</button><button id="right">→</button><button id="boost">⚡</button>
+ </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
+<script>
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x101323);
+scene.fog=new THREE.Fog(0x101323,35,180);
+
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,300);
+camera.position.set(0,5,10);
+
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xb9caff,0x20202e,2));
+const sun=new THREE.DirectionalLight(0xffffff,2.2);
+sun.position.set(-10,20,10);
+sun.castShadow=true;
+scene.add(sun);
+
+function material(color,roughness=.65,metalness=0){
+ return new THREE.MeshStandardMaterial({color,roughness,metalness});
+}
+const roadMat=material(0x252631);
+const whiteMat=material(0xe4e5ef);
+const darkMat=material(0x101018);
+const purpleMat=material(0x8255ff,0.3,0.3);
+
+const road=new THREE.Mesh(new THREE.PlaneGeometry(18,260),roadMat);
+road.rotation.x=-Math.PI/2;
+road.position.z=-90;
+road.receiveShadow=true;
+scene.add(road);
+
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(250,300),material(0x171b28));
+ground.rotation.x=-Math.PI/2;
+ground.position.set(0,-.08,-90);
+scene.add(ground);
+
+const stripes=[];
+for(let z=-220;z<30;z+=12){
+ for(let x of [-3,3]){
+  const stripe=new THREE.Mesh(new THREE.BoxGeometry(.13,.025,5),whiteMat);
+  stripe.position.set(x,.025,z);
+  scene.add(stripe);stripes.push(stripe);
+ }
+}
+
+const buildings=[];
+function makeBuilding(x,z){
+ const h=8+Math.random()*25;
+ const w=5+Math.random()*7;
+ const d=7+Math.random()*9;
+ const b=new THREE.Mesh(
+  new THREE.BoxGeometry(w,h,d),
+  material([0x22283b,0x292b40,0x191f30,0x303044][Math.floor(Math.random()*4)])
+ );
+ b.position.set(x,h/2-.05,z);
+ scene.add(b);buildings.push(b);
+
+ const windows=new THREE.Mesh(
+  new THREE.BoxGeometry(w*.75,h*.8,.03),
+  new THREE.MeshBasicMaterial({color:Math.random()>.5?0x8875ff:0x55aaff})
+ );
+ windows.position.set(x,h/2,z-d/2-.02);
+ scene.add(windows);
+ buildings.push(windows);
+}
+for(let z=-210;z<25;z+=17){
+ makeBuilding(-16-Math.random()*5,z);
+ makeBuilding(16+Math.random()*5,z-5);
+}
+
+function makeCar(color){
+ const car=new THREE.Group();
+ const body=new THREE.Mesh(new THREE.BoxGeometry(1.9,.55,4),material(color,.28,.65));
+ body.position.y=.75;body.castShadow=true;car.add(body);
+
+ const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.45,.65,1.9),material(0x20283b,.2,.4));
+ cabin.position.set(0,1.3,-.25);car.add(cabin);
+
+ const glass=new THREE.Mesh(new THREE.BoxGeometry(1.35,.4,1.75),
+  new THREE.MeshStandardMaterial({color:0x101b30,metalness:.7,roughness:.15}));
+ glass.position.set(0,1.4,-.25);car.add(glass);
+
+ for(const x of [-1,1]){
+  for(const z of [-1.25,1.25]){
+   const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.39,.39,.25,20),darkMat);
+   wheel.rotation.z=Math.PI/2;
+   wheel.position.set(x,.48,z);
+   car.add(wheel);
+  }
+  const light=new THREE.Mesh(new THREE.BoxGeometry(.35,.18,.06),
+    new THREE.MeshBasicMaterial({color:x===-1?0xff3344:0xff3344}));
+  light.position.set(x*.55,.85,2.02);car.add(light);
+ }
+ const glow=new THREE.PointLight(0x7040ff,1.4,8);
+ glow.position.set(0,.5,2.5);car.add(glow);
+ scene.add(car);
+ return car;
+}
+
+const player=makeCar(0x7446ed);
+player.position.set(0,0,3);
+
+const rivals=[
+ {car:makeCar(0xe33d55),x:-4,z:-35,speed:.85},
+ {car:makeCar(0x19a6c8),x:4,z:-65,speed:.95},
+ {car:makeCar(0xe5a52f),x:0,z:-100,speed:.9}
+];
+rivals.forEach(r=>r.car.position.set(r.x,0,r.z));
+
+const keys={};
+let speed=0,nitro=100,steer=0;
+let boosting=false;
+const maxSpeed=1.15;
+
+addEventListener("keydown",e=>{keys[e.key.toLowerCase()]=true;if(e.code==="Space")boosting=true});
+addEventListener("keyup",e=>{keys[e.key.toLowerCase()]=false;if(e.code==="Space")boosting=false});
+
+function holdButton(id,action){
+ const el=document.getElementById(id);
+ el.addEventListener("pointerdown",e=>{e.preventDefault();action(true)});
+ el.addEventListener("pointerup",()=>action(false));
+ el.addEventListener("pointerleave",()=>action(false));
+ el.addEventListener("pointercancel",()=>action(false));
+}
+holdButton("left",v=>keys.left=v);
+holdButton("right",v=>keys.right=v);
+holdButton("boost",v=>boosting=v);
+
+function animate(){
+ requestAnimationFrame(animate);
+ const accelerating=keys.w||keys.arrowup;
+ const braking=keys.s||keys.arrowdown;
+ const left=keys.a||keys.arrowleft||keys.left;
+ const right=keys.d||keys.arrowright||keys.right;
+
+ if(accelerating)speed=Math.min(speed+.009,maxSpeed);
+ else speed=Math.max(speed-.003,.25);
+ if(braking)speed=Math.max(speed-.018,.15);
+
+ let boostActive=boosting&&nitro>0;
+ if(boostActive){speed=Math.min(speed+.018,1.65);nitro=Math.max(0,nitro-.45)}
+ else nitro=Math.min(100,nitro+.12);
+
+ steer=(right?1:0)-(left?1:0);
+ player.position.x+=steer*.13*(speed+.3);
+ player.position.x=THREE.MathUtils.clamp(player.position.x,-6.7,6.7);
+ player.rotation.z=THREE.MathUtils.lerp(player.rotation.z,-steer*.12,.12);
+
+ const movement=speed*1.35;
+ stripes.forEach(s=>{s.position.z+=movement;if(s.position.z>15)s.position.z-=240});
+ buildings.forEach(b=>{b.position.z+=movement;if(b.position.z>22)b.position.z-=240});
+
+ rivals.forEach(r=>{
+  r.car.position.z+=movement-r.speed*.35;
+  if(r.car.position.z>12)r.car.position.z=-130-Math.random()*40;
+ });
+
+ camera.position.x=THREE.MathUtils.lerp(camera.position.x,player.position.x*.48,.055);
+ camera.position.y=5.1+speed*.25;
+ camera.lookAt(player.position.x*.25,1,-7);
+
+ document.getElementById("kmh").textContent=String(Math.round(speed*190)).padStart(3,"0");
+ document.getElementById("nitroText").textContent=Math.round(nitro)+"%";
+ document.getElementById("nitroFill").style.width=nitro+"%";
+ document.getElementById("nitroFill").style.background=boostActive?
+  "linear-gradient(90deg,#b34cff,#00eaff)":"linear-gradient(90deg,#703cff,#00cfff)";
+
+ renderer.render(scene,camera);
+}
+animate();
+
+addEventListener("resize",()=>{
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>
