@@ -1170,3 +1170,26 @@ a {
         transition-duration: 0.01ms !important;
     }
 }
+.about-content,
+.about-visual,
+.final-section {
+    opacity: 0;
+    transform: translateY(25px);
+    transition: opacity 0.8s ease, transform 0.8s ease;
+}
+
+.about-content.visible,
+.about-visual.visible,
+.final-section.visible {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.navbar {
+    transition: background 0.3s, box-shadow 0.3s;
+}
+
+.navbar.scrolled {
+    background: rgba(8, 7, 13, 0.97);
+    box-shadow: 0 8px 30px #00000055;
+}
