@@ -1193,3 +1193,108 @@ a {
     background: rgba(8, 7, 13, 0.97);
     box-shadow: 0 8px 30px #00000055;
 }
+
+/* =========================
+   AK RUSH — GAME CARD
+========================= */
+
+.game-card-link {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+}
+
+.art-rush {
+    position: relative;
+    overflow: hidden;
+    background:
+        radial-gradient(ellipse at 75% 30%, #a34aff55, transparent 40%),
+        linear-gradient(135deg, #211033, #08070d 75%);
+}
+
+.rush-road {
+    position: absolute;
+    width: 75%;
+    height: 130%;
+    left: 45%;
+    top: 5%;
+    transform: perspective(300px) rotateX(55deg) rotateZ(-20deg);
+    background:
+        repeating-linear-gradient(
+            90deg,
+            transparent 0 48%,
+            #ffffff55 49% 50%,
+            transparent 51% 100%
+        ),
+        linear-gradient(90deg, #17151e, #34303d, #17151e);
+    border-left: 2px solid #a76bff;
+    border-right: 2px solid #a76bff;
+    box-shadow: 0 0 45px #9147ff55;
+}
+
+.rush-car {
+    position: absolute;
+    z-index: 2;
+    top: 42%;
+    left: 52%;
+    transform: translate(-50%, -50%) skewY(-8deg);
+    width: 145px;
+    height: 65px;
+    display: grid;
+    place-items: center;
+    border-radius: 22px 35px 12px 12px;
+    background: linear-gradient(135deg, #eee, #777 55%, #29232f);
+    border: 2px solid #ffffffaa;
+    color: #17121e;
+    font-size: 30px;
+    font-weight: 900;
+    box-shadow: 0 12px 35px #000, 0 0 30px #a76bff88;
+}
+
+.rush-title {
+    position: absolute;
+    z-index: 3;
+    bottom: 55px;
+    right: 25px;
+    font-size: clamp(35px, 5vw, 65px);
+    font-weight: 900;
+    font-style: italic;
+    letter-spacing: -3px;
+    text-shadow: 0 4px 25px #000;
+}
+
+.rush-subtitle {
+    position: absolute;
+    z-index: 3;
+    bottom: 35px;
+    right: 29px;
+    color: #c9a9ff;
+    font-size: 9px;
+    letter-spacing: 4px;
+    font-weight: 800;
+}
+
+.art-status.available {
+    background: #16a34a22;
+    border-color: #4ade8088;
+    color: #86efac;
+}
+
+.rush-play {
+    display: inline-block;
+    margin-top: 15px;
+    color: #c49aff;
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: 1px;
+}
+
+.game-card-link:hover .rush-car {
+    transform: translate(-50%, -55%) skewY(-8deg);
+    transition: 0.3s;
+}
+
+.game-card-link:focus-visible {
+    outline: 2px solid #b47aff;
+    outline-offset: 5px;
+}
