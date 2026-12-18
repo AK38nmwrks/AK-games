@@ -134,11 +134,12 @@
 
     <!-- Solo Panel -->
     <div id="soloPanel">
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[10px] font-bold uppercase tracking-wider mb-4">
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-[10px] font-bold uppercase tracking-wider mb-4">
         <div class="bg-white/5 rounded-xl p-2 border border-white/10"><div class="text-cyan-400">ZQSD / WASD</div><div class="text-slate-300">Bouger</div></div>
+        <div class="bg-white/5 rounded-xl p-2 border border-white/10"><div class="text-lime-300">ESPACE</div><div class="text-slate-300">Saut</div></div>
         <div class="bg-white/5 rounded-xl p-2 border border-white/10"><div class="text-pink-400">1 / 2 / 3</div><div class="text-slate-300">Armes</div></div>
-        <div class="bg-white/5 rounded-xl p-2 border border-white/10"><div class="text-amber-400">SHIFT / ESP.</div><div class="text-slate-300">Dash</div></div>
-        <div class="bg-white/5 rounded-xl p-2 border border-white/10"><div class="text-emerald-400">CLIC D / Q</div><div class="text-slate-300">Onde EMP</div></div>
+        <div class="bg-white/5 rounded-xl p-2 border border-white/10"><div class="text-amber-400">SHIFT</div><div class="text-slate-300">Dash</div></div>
+        <div class="bg-white/5 rounded-xl p-2 border border-white/10 col-span-2 sm:col-span-1"><div class="text-emerald-400">CLIC D / Q</div><div class="text-slate-300">EMP</div></div>
       </div>
 
       <div class="flex items-center justify-center gap-3 mb-4 text-xs font-bold">
@@ -177,10 +178,10 @@
         </div>
         <div id="onlineErrorMsg" class="hidden mt-3 text-[11px] font-bold text-rose-400 bg-rose-500/10 border border-rose-400/30 rounded-xl p-2.5 text-center"></div>
       </div>
-      <div class="text-[10px] text-slate-400 text-center">Connexion directe Peer-to-Peer (WebRTC) · Aucun compte ni clé API requis</div>
+      <div class="text-[10px] text-slate-400 text-center">Connexion directe Peer-to-Peer (WebRTC) · Saut synchronisé en 1v1 · Aucun compte requis</div>
     </div>
 
-    <div class="text-[10px] text-slate-400 mt-3 tracking-wider">R : Recharger &nbsp;·&nbsp; M : Mute &nbsp;·&nbsp; Molette / 1-2-3 : Changer d'arme &nbsp;·&nbsp; ÉCHAP : Libérer la souris</div>
+    <div class="text-[10px] text-slate-400 mt-3 tracking-wider">ESPACE : Saut &nbsp;·&nbsp; SHIFT : Dash &nbsp;·&nbsp; R : Recharger &nbsp;·&nbsp; M : Mute &nbsp;·&nbsp; 1-2-3 : Armes</div>
   </div>
 </div>
 
@@ -260,8 +261,8 @@
     </div>
   </div>
 
-  <!-- Bottom Center: Weapon Pills -->
-  <div class="fixed bottom-3 left-1/2 -translate-x-1/2 hidden sm:flex gap-2 pointer-events-auto" id="weaponPills">
+  <!-- Bottom Center: Weapon Pills + Dedicated Desktop JUMP & DASH Action Buttons -->
+  <div class="fixed bottom-3 left-1/2 -translate-x-1/2 hidden sm:flex items-center gap-2 pointer-events-auto" id="weaponPills">
     <button data-wpn="0" class="wpn-pill glass px-3 py-1.5 rounded-xl border border-cyan-400 bg-cyan-400/20 text-[10px] font-black tracking-wider uppercase cursor-pointer">
       1 · PLASMA
     </button>
@@ -270,6 +271,12 @@
     </button>
     <button data-wpn="2" class="wpn-pill glass px-3 py-1.5 rounded-xl border border-white/15 text-[10px] font-black tracking-wider uppercase text-slate-300 cursor-pointer">
       3 · RAILGUN
+    </button>
+    <button id="hudJumpBtn" class="glass px-3.5 py-1.5 rounded-xl border border-lime-400/60 bg-lime-400/15 text-lime-300 text-[10px] font-black tracking-wider uppercase cursor-pointer hover:bg-lime-400/25 transition">
+      SAUT
+    </button>
+    <button id="hudDashBtn" class="glass px-3.5 py-1.5 rounded-xl border border-amber-400/60 bg-amber-400/15 text-amber-300 text-[10px] font-black tracking-wider uppercase cursor-pointer hover:bg-amber-400/25 transition">
+      DASH
     </button>
   </div>
 
@@ -302,6 +309,7 @@
   </div>
   <div class="flex gap-2 items-end pointer-events-auto">
     <button id="mSwap" class="touch-btn w-11 h-11 rounded-full glass border border-white/30 text-[9px] font-black flex items-center justify-center">ARME</button>
+    <button id="mJump" class="touch-btn w-12 h-12 rounded-full glass border border-lime-400/70 bg-lime-400/20 text-lime-200 text-[9px] font-black flex items-center justify-center">SAUT</button>
     <button id="mEmp" class="touch-btn w-11 h-11 rounded-full glass border border-cyan-400/60 text-cyan-300 text-[9px] font-black flex items-center justify-center">EMP</button>
     <button id="mDash" class="touch-btn w-11 h-11 rounded-full glass border border-amber-400/60 text-amber-300 text-[9px] font-black flex items-center justify-center">DASH</button>
     <button id="mFire" class="touch-btn w-16 h-16 rounded-full bg-gradient-to-br from-pink-500/80 to-cyan-500/80 border border-white/40 text-xs font-black tracking-wider flex items-center justify-center">TIR</button>
@@ -420,15 +428,16 @@ function setupConnection(conn) {
       startGame(true);
     } else if (data.type === "state") {
       oppState.x = data.x;
+      oppState.y = data.y || 0;
       oppState.z = data.z;
       oppState.yaw = data.yaw;
       oppState.weapon = data.weapon || 0;
-      opponentAvatar.position.set(oppState.x, 0, oppState.z);
+      opponentAvatar.position.set(oppState.x, oppState.y, oppState.z);
       opponentAvatar.rotation.y = oppState.yaw;
     } else if (data.type === "shoot") {
       if (data.weapon === 2 && data.end) {
         spawnBeam(
-          new THREE.Vector3(oppState.x, 1.55, oppState.z),
+          new THREE.Vector3(oppState.x, (oppState.y || 0) + 1.55, oppState.z),
           new THREE.Vector3(data.end[0], data.end[1], data.end[2]),
           0xff9f1c
         );
@@ -440,7 +449,9 @@ function setupConnection(conn) {
       if (player.hp <= 0) {
         sendNet({ type: "died" });
         player.hp = 100;
-        player.x = isHost ? 0 : 0;
+        player.x = 0;
+        player.y = 0;
+        player.vy = 0;
         player.z = isHost ? 22 : -22;
         player.yaw = isHost ? 0 : Math.PI;
         oppState.kills++;
@@ -485,7 +496,7 @@ function setupConnection(conn) {
 }
 
 /* =========================================================================
-   1. AUDIO SYNTHÉTISÉ (WEB AUDIO API) — SONS DISTINCTS PAR ARME
+   1. AUDIO SYNTHÉTISÉ (WEB AUDIO API) — SONS DISTINCTS PAR ARME & SAUT
    ========================================================================= */
 let audioCtx = null, muted = false;
 function initAudio() {
@@ -537,6 +548,8 @@ const sfx = {
   railgun: () => { playTone(1200, 95, 0.34, "sawtooth", 0.11); playNoise(0.22, 0.09, 2600); },
   hit: () => playTone(1250, 900, 0.045, "square", 0.04),
   kill: () => { playTone(260, 52, 0.22, "sawtooth", 0.11); playNoise(0.18, 0.07, 900); },
+  jump: () => { playTone(190, 540, 0.13, "sine", 0.065); playNoise(0.06, 0.025, 1400); },
+  land: () => { playTone(110, 42, 0.09, "triangle", 0.06); playNoise(0.07, 0.035, 520); },
   dash: () => { playNoise(0.18, 0.08, 1600); playTone(220, 620, 0.14, "sine", 0.05); },
   emp: () => { playTone(190, 32, 0.55, "sawtooth", 0.14); playNoise(0.45, 0.12, 650); },
   reload: () => { playTone(480, 640, 0.07, "triangle", 0.05); setTimeout(() => playTone(720, 980, 0.08, "triangle", 0.06), 110); },
@@ -898,7 +911,7 @@ oppHpBar.position.set(0, 2.75, 0.01); opponentAvatar.add(oppHpBar);
 opponentAvatar.visible = false;
 scene.add(opponentAvatar);
 
-let oppState = { x: 0, z: -18, yaw: 0, hp: 100, kills: 0, weapon: 0, connected: false };
+let oppState = { x: 0, y: 0, z: -18, yaw: 0, hp: 100, kills: 0, weapon: 0, connected: false };
 
 /* =========================================================================
    5. SOUCOUPES VOLANTES RÉALISTES, TITANS BLINDÉS & SNIPERS
@@ -983,11 +996,17 @@ function spawnOrb(pos, kind) {
 }
 
 /* =========================================================================
-   6. ÉTAT GLOBAL, MODE SOLO / 1V1 PEERJS, CONTRÔLES
+   6. ÉTAT GLOBAL, SAUT ARCADE, MODE SOLO / 1V1 PEERJS, CONTRÔLES
    ========================================================================= */
 let gameMode = "solo"; // "solo" | "pvp"
 let state = "start";   // "start" | "playing" | "gameover"
-const player = { x: 0, z: 0, yaw: 0, pitch: 0, hp: 100, maxHp: 100 };
+const player = { x: 0, y: 0, vy: 0, z: 0, yaw: 0, pitch: 0, hp: 100, maxHp: 100, grounded: true };
+const GRAVITY = 28.5;
+const JUMP_VELOCITY = 11.8;
+let coyoteTimer = 0;
+let jumpBufferTimer = 0;
+let landDip = 0;
+
 let score = 0, bestScore = parseInt(localStorage.getItem("ak_neon_strike_best") || "0", 10) || 0;
 let wave = 1, kills = 0, combo = 1, comboTimer = 0;
 let reloading = false, reloadTimer = 0;
@@ -1119,11 +1138,13 @@ function startGame(isPvp = false) {
   clearEntities();
   gameMode = isPvp ? "pvp" : "solo";
   state = "playing";
-  player.x = 0; player.z = isPvp ? (isHost ? 22 : -22) : 0;
+  player.x = 0; player.y = 0; player.vy = 0; player.grounded = true;
+  player.z = isPvp ? (isHost ? 22 : -22) : 0;
   player.yaw = isPvp ? (isHost ? 0 : Math.PI) : 0;
   player.pitch = 0; player.hp = 100;
+  coyoteTimer = 0; jumpBufferTimer = 0; landDip = 0;
   score = 0; kills = 0; combo = 1; comboTimer = 0;
-  oppState.kills = 0; oppState.hp = 100; oppHpBar.scale.x = 1;
+  oppState.kills = 0; oppState.hp = 100; oppState.y = 0; oppHpBar.scale.x = 1;
   ammoByWeapon[0] = 24; ammoByWeapon[1] = 8; ammoByWeapon[2] = 5;
   switchWeapon(0);
   reloading = false; fireCd = 0; dashCd = 0; dashTimer = 0; empEnergy = 100;
@@ -1250,7 +1271,8 @@ addEventListener("keydown", e => {
   if (e.code === "Digit2") switchWeapon(1);
   if (e.code === "Digit3") switchWeapon(2);
   if (e.code === "KeyR") startReload();
-  if (e.code === "Space" || e.code === "ShiftLeft" || e.code === "ShiftRight") triggerDash();
+  if (e.code === "Space") requestJump();
+  if (e.code === "ShiftLeft" || e.code === "ShiftRight") triggerDash();
   if (e.code === "KeyQ" || e.code === "KeyE") triggerEMP();
   if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) e.preventDefault();
 });
@@ -1267,12 +1289,30 @@ bindTouch("mLeft", () => mState.left = true, () => mState.left = false);
 bindTouch("mRight", () => mState.right = true, () => mState.right = false);
 bindTouch("mFire", () => mState.fire = true, () => mState.fire = false);
 document.getElementById("mSwap").addEventListener("pointerdown", e => { e.preventDefault(); switchWeapon((currentWeaponIdx + 1) % WEAPONS.length); });
-document.getElementById("mDash").addEventListener("pointerdown", e => { e.preventDefault(); triggerDash(); });
-document.getElementById("mEmp").addEventListener("pointerdown", e => { e.preventDefault(); triggerEMP(); });
+document.getElementById("mJump").addEventListener("pointerdown", e => { e.preventDefault(); initAudio(); requestJump(); });
+document.getElementById("mDash").addEventListener("pointerdown", e => { e.preventDefault(); initAudio(); triggerDash(); });
+document.getElementById("mEmp").addEventListener("pointerdown", e => { e.preventDefault(); initAudio(); triggerEMP(); });
+document.getElementById("hudJumpBtn").addEventListener("pointerdown", e => { e.preventDefault(); initAudio(); requestJump(); });
+document.getElementById("hudDashBtn").addEventListener("pointerdown", e => { e.preventDefault(); initAudio(); triggerDash(); });
 
 /* =========================================================================
-   7. ACTIONS : TIR (MULTI-ARMES), RECHARGE, DASH, EMP
+   7. ACTIONS : SAUT (COYOTE + BUFFER), TIR, RECHARGE, DASH, EMP
    ========================================================================= */
+function requestJump() {
+  if (state !== "playing") return;
+  jumpBufferTimer = 0.14;
+}
+
+function tryConsumeJump() {
+  if (jumpBufferTimer > 0 && coyoteTimer > 0) {
+    jumpBufferTimer = 0;
+    coyoteTimer = 0;
+    player.vy = JUMP_VELOCITY;
+    player.grounded = false;
+    sfx.jump();
+  }
+}
+
 function startReload() {
   const w = WEAPONS[currentWeaponIdx];
   if (reloading || ammoByWeapon[currentWeaponIdx] === w.mag) return;
@@ -1302,7 +1342,7 @@ function triggerEMP() {
   empEnergy = 0; screenShake = 0.55;
   const flash = document.getElementById("empFlash");
   flash.style.opacity = "1"; setTimeout(() => { flash.style.opacity = "0"; }, 220);
-  spawnRing(new THREE.Vector3(player.x, 1.0, player.z), 0x00f0ff, 22, 46);
+  spawnRing(new THREE.Vector3(player.x, player.y + 1.0, player.z), 0x00f0ff, 22, 46);
   sfx.emp();
   if (gameMode === "solo") {
     for (let i = enemies.length - 1; i >= 0; i--) {
@@ -1367,8 +1407,8 @@ function shoot() {
         damageEnemy(bestIdx, w.dmg);
       }
     } else if (oppState.connected) {
-      const oppCenter = new THREE.Vector3(oppState.x, 1.35, oppState.z);
-      if (raycaster.ray.intersectSphere(new THREE.Sphere(oppCenter, 1.15), _hitPt)) {
+      const oppCenter = new THREE.Vector3(oppState.x, (oppState.y || 0) + 1.35, oppState.z);
+      if (raycaster.ray.intersectSphere(new THREE.Sphere(oppCenter, 1.2), _hitPt)) {
         emitSparks(_hitPt, w.color, 8);
         flashHitmarker(false); sfx.hit();
         sendNet({ type: "hit", dmg: w.dmg });
@@ -1459,6 +1499,11 @@ function animate(now) {
 
   if (fireCd > 0) fireCd -= dt;
   if (dashCd > 0) dashCd -= dt;
+  if (jumpBufferTimer > 0) jumpBufferTimer -= dt;
+  if (player.grounded) coyoteTimer = 0.12;
+  else coyoteTimer = Math.max(0, coyoteTimer - dt);
+  if (landDip > 0) landDip = Math.max(0, landDip - dt * 1.4);
+
   if (comboTimer > 0) { comboTimer -= dt; if (comboTimer <= 0) combo = 1; }
   if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 1.8);
   if (recoil > 0) recoil = Math.max(0, recoil - dt * 1.2);
@@ -1495,7 +1540,25 @@ function animate(now) {
     if (keys.KeyA || keys.KeyQ || keys.ArrowLeft || mState.left) { mx -= rx; mz -= rz; }
     if (keys.KeyD || keys.ArrowRight || mState.right) { mx += rx; mz += rz; }
     const len = Math.hypot(mx, mz);
-    if (len > 0) { player.x += (mx / len) * 14.5 * dt; player.z += (mz / len) * 14.5 * dt; }
+    const airFactor = player.grounded ? 1.0 : 0.88;
+    if (len > 0) { player.x += (mx / len) * 14.5 * airFactor * dt; player.z += (mz / len) * 14.5 * airFactor * dt; }
+  }
+
+  // Vertical jump & gravity
+  tryConsumeJump();
+  if (!player.grounded || player.vy > 0) {
+    player.vy -= GRAVITY * dt;
+    player.y += player.vy * dt;
+    if (player.y <= 0) {
+      const impactSpeed = Math.abs(player.vy);
+      player.y = 0;
+      player.vy = 0;
+      player.grounded = true;
+      if (impactSpeed > 4.5) {
+        landDip = Math.min(0.28, impactSpeed * 0.018);
+        sfx.land();
+      }
+    }
   }
 
   player.x = THREE.MathUtils.clamp(player.x, -ARENA_HALF + 2, ARENA_HALF - 2);
@@ -1507,12 +1570,13 @@ function animate(now) {
 
   if (isFiring || mState.fire) shoot();
 
-  // Sync local player state via PeerJS (~20 Hz)
+  // Sync local player state (including vertical jump height y) via PeerJS (~20 Hz)
   if (gameMode === "pvp" && oppState.connected && now - lastNetSync > 50) {
     lastNetSync = now;
     sendNet({
       type: "state",
       x: +player.x.toFixed(2),
+      y: +player.y.toFixed(2),
       z: +player.z.toFixed(2),
       yaw: +player.yaw.toFixed(2),
       weapon: currentWeaponIdx
@@ -1520,11 +1584,11 @@ function animate(now) {
   }
 
   const sx = (Math.random() - 0.5) * screenShake, sy = (Math.random() - 0.5) * screenShake;
-  camera.position.set(player.x + sx, 1.9 + sy, player.z);
+  camera.position.set(player.x + sx, 1.9 + player.y - landDip + sy, player.z);
   camera.rotation.set(player.pitch + recoil * 0.25, player.yaw, 0);
-  camera.fov = THREE.MathUtils.lerp(camera.fov, dashTimer > 0 ? 94 : 78, 0.16);
+  camera.fov = THREE.MathUtils.lerp(camera.fov, dashTimer > 0 ? 94 : (!player.grounded ? 83 : 78), 0.16);
   camera.updateProjectionMatrix();
-  weaponHolder.position.set(0.32, -0.28 + Math.sin(now * 0.006) * 0.006, -0.52 + recoil * 0.9);
+  weaponHolder.position.set(0.32, -0.28 + Math.sin(now * 0.006) * 0.006 - landDip * 0.25, -0.52 + recoil * 0.9);
 
   // Enemies AI update
   for (let i = 0; i < enemies.length; i++) {
@@ -1544,23 +1608,23 @@ function animate(now) {
       e.fireCd -= dt;
       if (e.fireCd <= 0) {
         e.fireCd = 2.0 + Math.random();
-        const dir = new THREE.Vector3(dx / dist, (1.7 - e.mesh.position.y) / dist, dz / dist).normalize();
+        const dir = new THREE.Vector3(dx / dist, (1.7 + player.y - e.mesh.position.y) / dist, dz / dist).normalize();
         const b = new THREE.Mesh(projGeo, cyanGlowMat); b.position.copy(e.mesh.position); scene.add(b);
         enemyBolts.push({ mesh: b, dir, speed: 24, dmg: 10, life: 2.5 });
       }
     } else if (e.type === "titan") {
       e.mesh.position.x += (dx / dist) * e.speed * dt; e.mesh.position.z += (dz / dist) * e.speed * dt;
-      if (dist < 2.3) { hurtPlayer(18); e.mesh.position.x -= (dx / dist) * 4; e.mesh.position.z -= (dz / dist) * 4; }
+      if (dist < 2.3 && player.y < 1.2) { hurtPlayer(18); e.mesh.position.x -= (dx / dist) * 4; e.mesh.position.z -= (dz / dist) * 4; }
     } else if (e.type === "sniper") {
       if (dist < 18) { e.mesh.position.x -= (dx / dist) * e.speed * 0.7 * dt; e.mesh.position.z -= (dz / dist) * e.speed * 0.7 * dt; }
       const laser = e.mesh.userData.laser; e.fireCd -= dt;
       if (e.fireCd < 0.9 && e.fireCd > 0) {
         laser.visible = true;
-        laser.geometry.setFromPoints([e.mesh.position.clone(), new THREE.Vector3(player.x, 1.55, player.z)]);
+        laser.geometry.setFromPoints([e.mesh.position.clone(), new THREE.Vector3(player.x, 1.55 + player.y, player.z)]);
       } else laser.visible = false;
       if (e.fireCd <= 0) {
         e.fireCd = 3.2;
-        const dir = new THREE.Vector3(dx / dist, (1.7 - e.mesh.position.y) / dist, dz / dist).normalize();
+        const dir = new THREE.Vector3(dx / dist, (1.7 + player.y - e.mesh.position.y) / dist, dz / dist).normalize();
         const b = new THREE.Mesh(projGeo, amberGlowMat); b.position.copy(e.mesh.position); scene.add(b);
         enemyBolts.push({ mesh: b, dir, speed: 46, dmg: 20, life: 2.0 });
       }
@@ -1575,7 +1639,7 @@ function animate(now) {
   }
   for (let i = enemyBolts.length - 1; i >= 0; i--) {
     const b = enemyBolts[i]; b.life -= dt; b.mesh.position.addScaledVector(b.dir, b.speed * dt);
-    if (Math.hypot(b.mesh.position.x - player.x, b.mesh.position.z - player.z) < 1.25 && Math.abs(b.mesh.position.y - 1.8) < 1.4) {
+    if (Math.hypot(b.mesh.position.x - player.x, b.mesh.position.z - player.z) < 1.25 && Math.abs(b.mesh.position.y - (1.8 + player.y)) < 1.35) {
       hurtPlayer(b.dmg); scene.remove(b.mesh); enemyBolts.splice(i, 1); continue;
     }
     if (b.life <= 0) { scene.remove(b.mesh); enemyBolts.splice(i, 1); }
