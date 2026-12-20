@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Nebula Drift</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -12,6 +12,7 @@
       font-family: 'Segoe UI', system-ui, sans-serif;
       color: #e0f7ff;
       user-select: none;
+      -webkit-user-select: none;
     }
     #canvas-container { width: 100vw; height: 100vh; display: block; }
     #ui {
@@ -25,6 +26,7 @@
       border: 1px solid rgba(0, 220, 255, 0.4);
       border-radius: 12px; padding: 8px 14px;
       backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
       box-shadow: 0 0 18px rgba(0, 140, 255, 0.12);
       min-width: 100px;
     }
@@ -42,7 +44,7 @@
       padding: 2px 11px; font-size: 12px; font-weight: 600;
     }
     #boss-bar-wrap {
-      display: none; width: 320px; margin: 8px auto 0;
+      display: none; width: 320px; max-width: 85vw; margin: 8px auto 0;
       background: rgba(0,0,0,0.5); border-radius: 6px; overflow: hidden;
       border: 1px solid rgba(255,80,80,0.5);
     }
@@ -66,7 +68,8 @@
     }
     #message {
       position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-      text-align: center; pointer-events: auto; display: none; max-width: 420px;
+      text-align: center; pointer-events: auto; display: none; width: 92%; max-width: 440px;
+      z-index: 10;
     }
     #message h1 {
       font-size: 42px; letter-spacing: 4px;
@@ -89,23 +92,32 @@
       box-shadow: 0 0 15px rgba(100,150,200,0.25);
     }
     #multi-panel {
-      display: none; margin-top: 12px; padding: 12px;
-      background: rgba(0,20,40,0.7); border-radius: 12px;
-      border: 1px solid rgba(0,180,255,0.3);
+      display: none; margin-top: 12px; padding: 14px;
+      background: rgba(0,20,40,0.82); border-radius: 14px;
+      border: 1px solid rgba(0,180,255,0.35);
+      backdrop-filter: blur(10px);
     }
     #multi-panel input {
-      background: rgba(0,30,60,0.8); border: 1px solid rgba(0,200,255,0.4);
-      color: #e0f7ff; padding: 8px 12px; border-radius: 8px;
+      background: rgba(0,30,60,0.85); border: 1px solid rgba(0,200,255,0.45);
+      color: #e0f7ff; padding: 9px 12px; border-radius: 8px;
       font-size: 14px; width: 180px; margin: 6px;
-      outline: none;
+      outline: none; text-align: center; text-transform: uppercase; letter-spacing: 2px;
     }
     #peer-id-display {
-      font-size: 15px; color: #00ffcc; margin: 8px 0;
-      word-break: break-all; display: none;
+      font-size: 16px; font-weight: 700; color: #00ffcc; margin: 8px 0;
+      word-break: break-all; display: none; padding: 6px 10px;
+      background: rgba(0, 255, 204, 0.08); border-radius: 8px;
+      border: 1px dashed rgba(0, 255, 204, 0.45);
     }
-    #status { font-size: 13px; opacity: 0.7; margin-top: 6px; }
+    #status { font-size: 13px; opacity: 0.85; margin-top: 6px; min-height: 18px; }
     #peer-id-display, #join-id { user-select: text; -webkit-user-select: text; cursor: pointer; }
-    #fire-btn { position: absolute; right: 22px; bottom: 70px; width: 92px; height: 92px; border-radius: 50%; border: 2px solid #00e5ff; background: rgba(0,229,255,.15); color: #e0f7ff; font-weight: 800; display: none; z-index: 5; touch-action: none; }
+    #fire-btn {
+      position: absolute; right: 22px; bottom: 70px; width: 92px; height: 92px;
+      border-radius: 50%; border: 2px solid #00e5ff; background: rgba(0,229,255,.18);
+      color: #e0f7ff; font-weight: 800; font-size: 15px; display: none; z-index: 6;
+      touch-action: none; box-shadow: 0 0 20px rgba(0,229,255,0.35);
+    }
+    #fire-btn:active { background: rgba(0,229,255,.4); transform: scale(0.94); }
     @media (pointer: coarse) { #fire-btn { display: block; } }
   </style>
 </head>
@@ -154,7 +166,7 @@
       <button class="menu-btn" id="btn-host">HÉBERGER</button>
       <button class="menu-btn secondary" id="btn-join">REJOINDRE</button>
       <div id="peer-id-display"></div>
-      <input type="text" id="join-id" placeholder="ID de la partie" style="display:none" />
+      <input type="text" id="join-id" placeholder="CODE (EX: AB123)" maxlength="8" style="display:none" />
       <button class="menu-btn" id="btn-connect" style="display:none">CONNECTER</button>
       <button class="menu-btn secondary" id="btn-back" onclick="location.reload()">RETOUR</button>
       <div id="status"></div>
@@ -177,37 +189,41 @@
 
     function playTone(freq, duration, type = 'square', vol = 0.08, slide = 0) {
       if (!audioCtx) return;
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = type;
-      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-      if (slide) osc.frequency.linearRampToValueAtTime(freq + slide, audioCtx.currentTime + duration);
-      gain.gain.setValueAtTime(vol, audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start();
-      osc.stop(audioCtx.currentTime + duration);
+      try {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        if (slide) osc.frequency.linearRampToValueAtTime(freq + slide, audioCtx.currentTime + duration);
+        gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {}
     }
 
     function playNoise(duration, vol = 0.1) {
       if (!audioCtx) return;
-      const bufferSize = Math.max(1, Math.floor(audioCtx.sampleRate * duration));
-      const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
-      const data = buffer.getChannelData(0);
-      for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
-      const noise = audioCtx.createBufferSource();
-      noise.buffer = buffer;
-      const filter = audioCtx.createBiquadFilter();
-      filter.type = 'lowpass';
-      filter.frequency.value = 800;
-      const gain = audioCtx.createGain();
-      gain.gain.setValueAtTime(vol, audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
-      noise.connect(filter);
-      filter.connect(gain);
-      gain.connect(audioCtx.destination);
-      noise.start();
+      try {
+        const bufferSize = Math.max(1, Math.floor(audioCtx.sampleRate * duration));
+        const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+        const noise = audioCtx.createBufferSource();
+        noise.buffer = buffer;
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 800;
+        const gain = audioCtx.createGain();
+        gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(audioCtx.destination);
+        noise.start();
+      } catch (e) {}
     }
 
     const SFX = {
@@ -237,6 +253,7 @@
     let powerups = [];
     let boss = null;
     let stars;
+    let nebulaPlanes = [];
     let score = 0, score2 = 0;
     let lives = CONFIG.lives;
     let level = 1;
@@ -257,6 +274,7 @@
     let localPlayer = 1;
     let acc = 0, bossCount = 0, bossPending = false, hostCode = "";
     const touch = { on: false, mx: 0, my: 0, fire: false, id: null, ox: 0, oy: 0 };
+
     const PEER_OPTS = {
       config: {
         iceServers: [
@@ -274,7 +292,7 @@
       return s;
     }
 
-    // Valid Three.js geometries (fixes circular const bug)
+    // ====================== VALID SHARED GEOMETRIES ======================
     const BULLET_GEO = new THREE.CylinderGeometry(0.08, 0.08, 1.8, 6);
     BULLET_GEO.rotateX(Math.PI / 2);
     const PART_GEO = new THREE.SphereGeometry(0.15, 4, 4);
@@ -320,6 +338,7 @@
       }
     }
 
+    // ====================== TOUCH CONTROLS ======================
     const tc = document.getElementById("canvas-container");
     const fb = document.getElementById("fire-btn");
     tc.addEventListener("touchstart", e => {
@@ -351,21 +370,51 @@
     fb.addEventListener("pointerdown", e => { e.preventDefault(); ensureAudio(); touch.fire = true; });
     ["pointerup", "pointercancel", "pointerleave"].forEach(v => fb.addEventListener(v, () => { touch.fire = false; }));
 
-    // ====================== MULTIPLAYER SYNC ======================
-    let gA = [], gB = [], gP = [], gBoss = null, gT = { s1: null, s2: null }, lastPw = "";
+    // ====================== MULTIPLAYER BIDIRECTIONAL SYNC ======================
+    let gA = [], gB = [], gP = [], gBoss = null;
+    let gT = { s1: null, s2: null };
+    let lastPw = "";
+
+    function readLocalInput() {
+      let mx = 0, my = 0;
+      if (keys['ArrowLeft'] || keys['KeyA'] || keys['KeyQ']) mx -= 1;
+      if (keys['ArrowRight'] || keys['KeyD']) mx += 1;
+      if (keys['ArrowUp'] || keys['KeyW'] || keys['KeyZ']) my += 1;
+      if (keys['ArrowDown'] || keys['KeyS']) my -= 1;
+      if (touch.on) { mx = touch.mx; my = touch.my; }
+      const shoot = !!(keys['Space'] || touch.fire);
+      return { mx, my, shoot };
+    }
+
     function buildSnap() {
       const r = n => Math.round(n * 100) / 100;
       return {
         s1: ship ? [r(ship.position.x), r(ship.position.y)] : 0,
         s2: ship2 ? [r(ship2.position.x), r(ship2.position.y)] : 0,
-        a: asteroids.map(a => [r(a.position.x), r(a.position.y), r(a.position.z), r(a.userData.size), a.userData.type === "large" ? 2 : a.userData.type === "fast" ? 1 : 0]),
-        b: bullets.map(b => [r(b.position.x), r(b.position.y), r(b.position.z), b.userData.owner]),
-        p: powerups.map(p => [r(p.position.x), r(p.position.y), r(p.position.z), ["shield", "double", "multiplier"].indexOf(p.userData.type)]),
+        a: asteroids.map(a => [
+          r(a.position.x), r(a.position.y), r(a.position.z),
+          r(a.userData.size),
+          a.userData.type === "large" ? 2 : a.userData.type === "fast" ? 1 : 0,
+          r(a.userData.speed)
+        ]),
+        b: bullets.map(b => [
+          r(b.position.x), r(b.position.y), r(b.position.z),
+          b.userData.owner,
+          r(b.userData.vx || 0),
+          r(b.userData.vz || -CONFIG.bulletSpeed)
+        ]),
+        p: powerups.map(p => [
+          r(p.position.x), r(p.position.y), r(p.position.z),
+          ["shield", "double", "multiplier"].indexOf(p.userData.type)
+        ]),
         bo: boss ? [r(boss.position.x), r(boss.position.y), r(boss.position.z), boss.userData.hp, boss.userData.maxHp] : 0,
         sc: score, sc2: score2, lv: level, li: lives, cb: combo,
-        iv: invincible > 0 ? 1 : 0, pw: [shieldActive ? 1 : 0, doubleShot ? 1 : 0, scoreMultiplier]
+        iv: invincible > 0 ? 1 : 0,
+        pw: [shieldActive ? 1 : 0, doubleShot ? 1 : 0, scoreMultiplier],
+        df: Math.round(difficulty * 100) / 100
       };
     }
+
     function sync(list, data, make, place) {
       while (list.length > data.length) scene.remove(list.pop());
       for (let i = 0; i < data.length; i++) {
@@ -373,13 +422,29 @@
         place(list[i], data[i]);
       }
     }
+
+    function clearGuestMeshes() {
+      while (gA.length) scene.remove(gA.pop());
+      while (gB.length) scene.remove(gB.pop());
+      while (gP.length) scene.remove(gP.pop());
+      if (gBoss) { scene.remove(gBoss); gBoss = null; }
+      gT = { s1: null, s2: null };
+    }
+
     function applySnap(s) {
       if (!s || !gameRunning) return;
-      gT.s1 = s.s1; gT.s2 = s.s2;
+      gT.s1 = s.s1;
+      gT.s2 = s.s2;
+      if (typeof s.df === "number") difficulty = s.df;
+
+      // Sync asteroids with velocity metadata for smooth between-packet motion
       sync(gA, s.a,
         () => {
-          const m = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.85, metalness: 0.25 }));
-          m.userData = { disp: true, k: "" };
+          const m = new THREE.Mesh(
+            new THREE.BufferGeometry(),
+            new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.85, metalness: 0.25 })
+          );
+          m.userData = { disp: true, k: "", speed: 0.6 };
           return m;
         },
         (m, d) => {
@@ -389,101 +454,196 @@
             m.geometry.dispose();
             m.geometry = new THREE.IcosahedronGeometry(d[3], d[4] === 2 ? 1 : 0);
             m.material.color.setHex([0x665544, 0xaa5533, 0x554433][d[4]]);
+            m.material.emissive.setHex(d[4] === 1 ? 0x331100 : 0x000000);
           }
-          m.position.set(d[0], d[1], d[2]);
-          m.rotation.x += 0.03; m.rotation.y += 0.02;
+          m.position.lerp(new THREE.Vector3(d[0], d[1], d[2]), 0.55);
+          m.userData.speed = d[5] || 0.6;
+          m.userData.tx = d[0];
+          m.userData.ty = d[1];
+          m.userData.tz = d[2];
         }
       );
+
+      // Sync bullets with velocity for smooth motion
       sync(gB, s.b,
-        () => new THREE.Mesh(BULLET_GEO, bulletMat(0x00ffcc)),
+        () => {
+          const m = new THREE.Mesh(BULLET_GEO, bulletMat(0x00ffcc));
+          m.userData = { vx: 0, vz: -CONFIG.bulletSpeed };
+          return m;
+        },
         (m, d) => {
-          m.material = bulletMat(d[3] === 2 ? 0xffaa66 : (s.pw[1] ? 0xff66ff : 0x00ffcc));
+          m.material = bulletMat(d[3] === 3 ? 0xff2244 : (d[3] === 2 ? 0xffaa66 : (s.pw[1] ? 0xff66ff : 0x00ffcc)));
           m.position.set(d[0], d[1], d[2]);
+          m.userData.vx = d[4] || 0;
+          m.userData.vz = d[5] || -CONFIG.bulletSpeed;
         }
       );
+
+      // Sync powerups
       sync(gP, s.p,
         () => {
-          const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+          const m = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.55, 0),
+            new THREE.MeshBasicMaterial({ color: 0xffffff })
+          );
           m.userData = { disp: true };
           return m;
         },
         (m, d) => {
-          m.material.color.setHex([0x00ffcc, 0xff66ff, 0xffcc00][d[3]]);
+          m.material.color.setHex([0x00ffcc, 0xff66ff, 0xffcc00][d[3]] || 0xffffff);
           m.position.set(d[0], d[1], d[2]);
-          m.rotation.x += 0.05; m.rotation.y += 0.07;
         }
       );
+
+      // Sync boss
       if (s.bo) {
         if (!gBoss) {
           gBoss = new THREE.Mesh(
             new THREE.IcosahedronGeometry(3.2, 1),
             new THREE.MeshStandardMaterial({ color: 0x882222, flatShading: true, metalness: 0.4, roughness: 0.6, emissive: 0x330000 })
           );
-          gBoss.userData = { disp: true };
+          gBoss.userData = { disp: true, tx: s.bo[0], ty: s.bo[1], tz: s.bo[2] };
           scene.add(gBoss);
           document.getElementById("boss-bar-wrap").style.display = "block";
           document.getElementById("boss-name").style.display = "block";
         }
-        gBoss.position.set(s.bo[0], s.bo[1], s.bo[2]);
-        gBoss.rotation.x += 0.02; gBoss.rotation.y += 0.024;
+        gBoss.userData.tx = s.bo[0];
+        gBoss.userData.ty = s.bo[1];
+        gBoss.userData.tz = s.bo[2];
         document.getElementById("boss-bar").style.width = Math.max(0, s.bo[3] / s.bo[4] * 100) + "%";
         document.getElementById("boss-name").textContent = "BOSS — NIVEAU " + s.lv;
       } else if (gBoss) {
-        scene.remove(gBoss); gBoss = null;
+        scene.remove(gBoss);
+        gBoss = null;
         document.getElementById("boss-bar-wrap").style.display = "none";
         document.getElementById("boss-name").style.display = "none";
       }
-      score = s.sc; score2 = s.sc2; combo = s.cb; invincible = s.iv ? 10 : 0;
+
+      score = s.sc;
+      score2 = s.sc2;
+      combo = s.cb;
+      invincible = s.iv ? 10 : 0;
       document.getElementById("score").textContent = score;
       document.getElementById("score2").textContent = score2;
-      if (s.lv !== level) { level = s.lv; document.getElementById("level").textContent = level; SFX.level(); }
-      if (s.li !== lives) { lives = s.li; updateLivesUI(); }
+
+      if (s.lv !== level) {
+        level = s.lv;
+        document.getElementById("level").textContent = level;
+        SFX.level();
+      }
+      if (s.li !== lives) {
+        lives = s.li;
+        updateLivesUI();
+      }
+
       const ce = document.getElementById("combo");
       if (combo > 1) { ce.textContent = "Combo x" + combo; ce.classList.add("show"); }
       else ce.classList.remove("show");
+
       const key = s.pw.join(",");
       if (key !== lastPw) {
         lastPw = key;
-        shieldActive = !!s.pw[0]; doubleShot = !!s.pw[1]; scoreMultiplier = s.pw[2];
+        shieldActive = !!s.pw[0];
+        doubleShot = !!s.pw[1];
+        scoreMultiplier = s.pw[2];
+        setShield(shieldActive);
         updatePowerUI();
       }
+
+      document.getElementById('speed-fill').style.width = Math.min(100, 25 + (difficulty - 1) * 60) + '%';
     }
-    function lerpShips() {
+
+    // Continuous guest-side interpolation & motion so nothing ever freezes between packets
+    function animateGuestWorld(dt) {
+      const f = dt * 60;
       if (gT.s1 && ship) {
         const dx = gT.s1[0] - ship.position.x;
         ship.position.x += dx * 0.35;
         ship.position.y += (gT.s1[1] - ship.position.y) * 0.35;
-        ship.rotation.z = -dx * 0.5;
+        ship.rotation.z = THREE.MathUtils.lerp(ship.rotation.z, -dx * 0.5, 0.2);
       }
       if (gT.s2 && ship2) {
+        // Gentle reconciliation with authoritative host position so local prediction feels instant
         const dx = gT.s2[0] - ship2.position.x;
-        ship2.position.x += dx * 0.35;
-        ship2.position.y += (gT.s2[1] - ship2.position.y) * 0.35;
-        ship2.rotation.z = -dx * 0.5;
+        const dy = gT.s2[1] - ship2.position.y;
+        if (Math.hypot(dx, dy) > 1.8) {
+          ship2.position.x += dx * 0.35;
+          ship2.position.y += dy * 0.35;
+        } else {
+          ship2.position.x += dx * 0.14;
+          ship2.position.y += dy * 0.14;
+        }
+      }
+      for (let i = 0; i < gA.length; i++) {
+        const m = gA[i];
+        m.position.z += (m.userData.speed || 0.6) * f;
+        m.rotation.x += 0.03 * f;
+        m.rotation.y += 0.02 * f;
+      }
+      for (let i = 0; i < gB.length; i++) {
+        const b = gB[i];
+        b.position.x += (b.userData.vx || 0) * f;
+        b.position.z += (b.userData.vz || -CONFIG.bulletSpeed) * f;
+      }
+      for (let i = 0; i < gP.length; i++) {
+        const p = gP[i];
+        p.position.z += 0.45 * f;
+        p.rotation.x += 0.05 * f;
+        p.rotation.y += 0.07 * f;
+      }
+      if (gBoss) {
+        gBoss.position.x = THREE.MathUtils.lerp(gBoss.position.x, gBoss.userData.tx, 0.25);
+        gBoss.position.y = THREE.MathUtils.lerp(gBoss.position.y, gBoss.userData.ty, 0.25);
+        gBoss.position.z = THREE.MathUtils.lerp(gBoss.position.z, gBoss.userData.tz, 0.25);
+        gBoss.rotation.x += 0.02 * f;
+        gBoss.rotation.y += 0.024 * f;
       }
     }
+
     function netHandle(d) {
+      if (!d || typeof d !== "object") return false;
       switch (d.type) {
-        case "start": if (!isHost) { hideMenuButtons(); startGame(); } break;
-        case "rq": if (isHost) { startGame(); send({ type: "start" }); } break;
-        case "input": remoteInput = d.input || remoteInput; break;
-        case "state": if (!isHost) applySnap(d.snap); break;
-        case "over": if (!isHost) { score = d.score; score2 = d.score2; gameOver(); } break;
+        case "start":
+          if (!isHost) {
+            createShip(2);
+            document.getElementById("p2-score-box").style.display = "block";
+            hideMenuButtons();
+            startGame();
+          }
+          return true;
+        case "rq":
+          if (isHost) { startGame(); send({ type: "start" }); }
+          return true;
+        case "input":
+          if (isHost && d.input) remoteInput = d.input;
+          return true;
+        case "shoot":
+          if (isHost) doShoot(2);
+          return true;
+        case "state":
+          if (!isHost) applySnap(d.snap);
+          return true;
+        case "over":
+          if (!isHost) { score = d.score; score2 = d.score2; gameOver(); }
+          return true;
       }
-      return true;
+      return false;
     }
+
     function onPeerLeft() {
       remoteInput = { mx: 0, my: 0, shoot: false };
       if (isHost) {
         if (ship2) { scene.remove(ship2); ship2 = null; }
         document.getElementById("p2-score-box").style.display = "none";
-        isMulti = false; conn = null;
+        isMulti = false;
+        conn = null;
       } else if (gameRunning) {
         gameRunning = false;
         showMessage("CONNEXION PERDUE", "L'hôte a quitté la partie", null);
         document.getElementById("menu-back").style.display = "inline-block";
       }
     }
+
     window.addEventListener("blur", () => { for (const k in keys) keys[k] = false; });
     document.addEventListener("visibilitychange", () => {
       if (document.hidden && gameRunning && !paused && !isMulti) togglePause();
@@ -528,7 +688,7 @@
       window.addEventListener('keydown', e => {
         keys[e.code] = true;
         if (e.code === 'KeyP' && gameRunning && !e.repeat && !isMulti) togglePause();
-        if (e.code === 'Space') e.preventDefault();
+        if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
         ensureAudio();
       });
       window.addEventListener('keyup', e => keys[e.code] = false);
@@ -576,7 +736,7 @@
       document.getElementById('message').style.display = 'block';
     }
 
-    // ====================== MULTIPLAYER ======================
+    // ====================== MULTIPLAYER SETUP ======================
     function startHost() {
       if (peer) return;
       if (typeof Peer === 'undefined') {
@@ -592,8 +752,18 @@
         const disp = document.getElementById('peer-id-display');
         disp.style.display = 'block';
         disp.textContent = 'Code : ' + hostCode + ' (clique pour copier)';
-        disp.onclick = () => { try { navigator.clipboard.writeText(hostCode); } catch (e) {} };
-        document.getElementById('status').textContent = "En attente d'un joueur... Partage cet ID";
+        disp.onclick = () => {
+          try {
+            const ta = document.createElement('textarea');
+            ta.value = hostCode;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            document.getElementById('status').textContent = 'Code copié ! Partage-le à ton ami.';
+          } catch (e) {}
+        };
+        document.getElementById('status').textContent = "En attente d'un joueur... Partage ce code";
       });
       peer.on('connection', c => {
         if (conn && conn.open) { c.close(); return; }
@@ -606,10 +776,10 @@
           document.getElementById('p2-score-box').style.display = 'block';
           startGame();
           send({ type: 'start' });
-        }, 600);
+        }, 550);
       });
       peer.on('error', err => {
-        document.getElementById('status').textContent = 'Erreur : ' + err.type;
+        document.getElementById('status').textContent = 'Erreur : ' + (err.type || err.message);
         peer = null; conn = null;
       });
     }
@@ -622,7 +792,10 @@
       }
       ensureAudio();
       const id = document.getElementById('join-id').value.trim().toUpperCase();
-      if (!id) return;
+      if (!id) {
+        document.getElementById('status').textContent = 'Entre un code valide.';
+        return;
+      }
       isMulti = true; isHost = false; localPlayer = 2;
       document.getElementById('status').textContent = 'Connexion...';
       peer = new Peer(undefined, PEER_OPTS);
@@ -631,7 +804,7 @@
         setupConnection();
       });
       peer.on('error', err => {
-        document.getElementById('status').textContent = 'Erreur : ' + err.type;
+        document.getElementById('status').textContent = 'Erreur : ' + (err.type || err.message);
         peer = null; conn = null;
       });
     }
@@ -645,8 +818,7 @@
         }
       });
       conn.on('data', data => {
-        if (data && netHandle(data)) return;
-        if (data && data.type === 'shoot' && isHost) doShoot(2);
+        netHandle(data);
       });
       conn.on('close', () => {
         onPeerLeft();
@@ -655,11 +827,14 @@
     }
 
     function send(data) {
-      if (conn && conn.open) conn.send(data);
-      else if (conn && data.type === 'start') conn.on('open', () => conn.send(data));
+      if (conn && conn.open) {
+        try { conn.send(data); } catch (e) {}
+      } else if (conn && data.type === 'start') {
+        conn.on('open', () => { try { conn.send(data); } catch (e) {} });
+      }
     }
 
-    // ====================== SHIP ======================
+    // ====================== SHIPS ======================
     function createShip(playerNum) {
       if ((playerNum === 2 && ship2) || (playerNum === 1 && ship)) return;
       const group = new THREE.Group();
@@ -685,7 +860,7 @@
       [-1.35, 1.35].forEach(x => {
         const tip = new THREE.Mesh(
           new THREE.BoxGeometry(0.15, 0.08, 1.1),
-          new THREE.MeshStandardMaterial({ color: 0x00ffff, emissive: 0x008888 })
+          new THREE.MeshStandardMaterial({ color: isP2 ? 0xffccdd : 0x00ffff, emissive: isP2 ? 0x662244 : 0x008888 })
         );
         tip.position.set(x, 0, 0.2);
         group.add(tip);
@@ -708,6 +883,13 @@
       const engLight = new THREE.PointLight(engineColor, 2.0, 10);
       engLight.position.z = 1.4;
       group.add(engLight);
+
+      const trail = new THREE.Mesh(
+        TRAIL_GEO,
+        new THREE.MeshBasicMaterial({ color: engineColor, transparent: true, opacity: 0.55 })
+      );
+      trail.position.z = 1.85;
+      group.add(trail);
 
       const shield = new THREE.Mesh(
         new THREE.SphereGeometry(1.5, 20, 20),
@@ -735,20 +917,38 @@
       }
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-      stars = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.4, vertexColors: true, transparent: true, opacity: 0.95, sizeAttenuation: true }));
+      stars = new THREE.Points(
+        geo,
+        new THREE.PointsMaterial({ size: 0.4, vertexColors: true, transparent: true, opacity: 0.95, sizeAttenuation: true })
+      );
       scene.add(stars);
     }
 
     function createNebula() {
+      nebulaPlanes = [];
       [0x001133, 0x220033, 0x002244].forEach((col, i) => {
         const plane = new THREE.Mesh(
           new THREE.PlaneGeometry(190, 110),
-          new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.13, side: THREE.DoubleSide })
+          new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.14, side: THREE.DoubleSide })
         );
         plane.position.z = -80 - i * 40;
         plane.position.y = (i - 1) * 16;
         scene.add(plane);
+        nebulaPlanes.push(plane);
       });
+    }
+
+    function updateBackground(dt) {
+      if (stars) {
+        stars.rotation.z += dt * 0.03;
+        stars.position.z += dt * (28 * Math.min(2, difficulty));
+        if (stars.position.z > 60) stars.position.z = 0;
+      }
+      for (let i = 0; i < nebulaPlanes.length; i++) {
+        const p = nebulaPlanes[i];
+        p.position.z += dt * (10 + i * 2);
+        if (p.position.z > 20) p.position.z = -160;
+      }
     }
 
     // ====================== ASTEROIDS & BOSS ======================
@@ -782,8 +982,8 @@
       const asteroid = new THREE.Mesh(geo, mat);
       asteroid.position.set((Math.random() - 0.5) * 26, (Math.random() - 0.5) * 15, -80 - Math.random() * 45);
       asteroid.userData = {
-        type, speed: Math.min(1.0, (0.55 + Math.random() * 0.35) * speedMul * difficulty), disp: true,
-        rotSpeed: (Math.random() - 0.5) * 0.055, size, hp
+        type, speed: Math.min(1.0, (0.55 + Math.random() * 0.35) * speedMul * difficulty),
+        disp: true, rotSpeed: (Math.random() - 0.5) * 0.055, size, hp
       };
       scene.add(asteroid);
       asteroids.push(asteroid);
@@ -831,7 +1031,8 @@
         scene.add(m);
         bullets.push(m);
       };
-      if (doubleShot && owner === 1) { spawnBolt(-0.65); spawnBolt(0.65); }
+
+      if (doubleShot) { spawnBolt(-0.65); spawnBolt(0.65); }
       else spawnBolt(0);
 
       const flash = muzzleFlash(color);
@@ -862,7 +1063,10 @@
       const types = ["shield", "double", "multiplier"];
       const colors = [0x00ffcc, 0xff66ff, 0xffcc00];
       const idx = Math.floor(Math.random() * types.length);
-      const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), new THREE.MeshBasicMaterial({ color: colors[idx] }));
+      const m = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.55, 0),
+        new THREE.MeshBasicMaterial({ color: colors[idx] })
+      );
       m.position.copy(pos);
       m.userData = { type: types[idx], disp: true };
       scene.add(m);
@@ -893,6 +1097,7 @@
       asteroids.forEach(a => scene.remove(a)); asteroids = [];
       particles.forEach(p => scene.remove(p)); particles = [];
       powerups.forEach(p => scene.remove(p)); powerups = [];
+      clearGuestMeshes();
       if (boss) { scene.remove(boss); boss = null; }
       document.getElementById('boss-bar-wrap').style.display = 'none';
       document.getElementById('boss-name').style.display = 'none';
@@ -938,27 +1143,22 @@
 
     // ====================== UPDATE & LOOP ======================
     function update(dt) {
-      if (stars) {
-        stars.rotation.z += dt * 0.03;
-        stars.position.z += dt * 28;
-        if (stars.position.z > 60) stars.position.z = 0;
-      }
       if (!gameRunning || paused) return;
 
+      // GUEST (Player 2): send inputs continuously + local prediction on ship2
       if (isMulti && !isHost) {
-        let mx = 0, my = 0;
-        if (keys['ArrowLeft'] || keys['KeyA'] || keys['KeyQ']) mx -= 1;
-        if (keys['ArrowRight'] || keys['KeyD']) mx += 1;
-        if (keys['ArrowUp'] || keys['KeyW'] || keys['KeyZ']) my += 1;
-        if (keys['ArrowDown'] || keys['KeyS']) my -= 1;
-        if (touch.on) { mx = touch.mx; my = touch.my; }
-        const shoot = !!(keys['Space'] || touch.fire);
-        send({ type: 'input', input: { mx, my, shoot } });
-        if (shoot) doShoot(2);
-        lerpShips();
+        const inp = readLocalInput();
+        send({ type: 'input', input: inp });
+        if (ship2) {
+          ship2.position.x = THREE.MathUtils.clamp(ship2.position.x + inp.mx * CONFIG.lateralSpeed, -13, 13);
+          ship2.position.y = THREE.MathUtils.clamp(ship2.position.y + inp.my * CONFIG.verticalSpeed, -7, 7);
+          ship2.rotation.z = THREE.MathUtils.lerp(ship2.rotation.z, -inp.mx * 0.45, 0.2);
+        }
+        if (inp.shoot) send({ type: 'shoot' });
         return;
       }
 
+      // HOST / SOLO SIMULATION
       frame++;
       if (invincible > 0) invincible--;
       if (shieldActive && --shieldTimer <= 0) { shieldActive = false; setShield(false); updatePowerUI(); }
@@ -966,17 +1166,11 @@
       if (scoreMultiplier > 1 && --multiplierTimer <= 0) { scoreMultiplier = 1; updatePowerUI(); }
       if (combo > 0 && --comboTimer <= 0) { combo = 0; document.getElementById('combo').classList.remove('show'); }
 
-      let mx = 0, my = 0;
-      if (keys['ArrowLeft'] || keys['KeyA'] || keys['KeyQ']) mx -= 1;
-      if (keys['ArrowRight'] || keys['KeyD']) mx += 1;
-      if (keys['ArrowUp'] || keys['KeyW'] || keys['KeyZ']) my += 1;
-      if (keys['ArrowDown'] || keys['KeyS']) my -= 1;
-      if (touch.on) { mx = touch.mx; my = touch.my; }
-
+      const inp = readLocalInput();
       if (ship) {
-        ship.position.x = THREE.MathUtils.clamp(ship.position.x + mx * CONFIG.lateralSpeed, -13, 13);
-        ship.position.y = THREE.MathUtils.clamp(ship.position.y + my * CONFIG.verticalSpeed, -7, 7);
-        ship.rotation.z = THREE.MathUtils.lerp(ship.rotation.z, -mx * 0.45, 0.18);
+        ship.position.x = THREE.MathUtils.clamp(ship.position.x + inp.mx * CONFIG.lateralSpeed, -13, 13);
+        ship.position.y = THREE.MathUtils.clamp(ship.position.y + inp.my * CONFIG.verticalSpeed, -7, 7);
+        ship.rotation.z = THREE.MathUtils.lerp(ship.rotation.z, -inp.mx * 0.45, 0.18);
       }
       if (isMulti && ship2) {
         ship2.position.x = THREE.MathUtils.clamp(ship2.position.x + remoteInput.mx * CONFIG.lateralSpeed, -13, 13);
@@ -985,11 +1179,12 @@
         if (remoteInput.shoot) doShoot(2);
       }
 
-      if (keys['Space'] || touch.fire) doShoot(1);
+      if (inp.shoot) doShoot(1);
 
       if (frame % Math.max(12, 34 - level * 2) === 0) spawnAsteroid();
       if (bossPending && asteroids.length === 0) { bossPending = false; spawnBoss(); }
 
+      // Bullets update & collisions
       for (let i = bullets.length - 1; i >= 0; i--) {
         const b = bullets[i];
         b.position.x += b.userData.vx;
@@ -998,19 +1193,35 @@
         if (b.position.z < -120 || b.position.z > 25) {
           scene.remove(b); bullets.splice(i, 1); continue;
         }
-        if (b.userData.owner === 2) {
-          if (ship && b.position.distanceTo(ship.position) < 1.3 && invincible <= 0) {
-            scene.remove(b); bullets.splice(i, 1);
-            if (!shieldActive) { lives--; invincible = 45; updateLivesUI(); SFX.hit(); if (lives <= 0) { gameOver(); return; } }
+        // Enemy (boss) projectiles: owner === 3
+        if (b.userData.owner === 3) {
+          let hitShip = false;
+          for (const s of [ship, ship2]) {
+            if (s && b.position.distanceTo(s.position) < 1.3 && invincible <= 0) {
+              hitShip = true;
+              if (!shieldActive) {
+                lives--; invincible = 45; updateLivesUI(); SFX.hit();
+                createExplosion(s.position, 0xff2244, 14);
+                if (lives <= 0) { gameOver(); return; }
+              } else {
+                invincible = 25;
+                createExplosion(s.position, 0x00ffcc, 10);
+              }
+              break;
+            }
           }
+          if (hitShip) { scene.remove(b); bullets.splice(i, 1); }
           continue;
         }
+
+        // Player 1 & Player 2 bullets hitting asteroids
         let hit = false;
         for (let j = asteroids.length - 1; j >= 0; j--) {
           const a = asteroids[j];
           if (b.position.distanceTo(a.position) < a.userData.size + 0.65) {
-            hit = true; a.userData.hp--;
-            createExplosion(b.position, 0x00e5ff, 5);
+            hit = true;
+            a.userData.hp--;
+            createExplosion(b.position, b.userData.owner === 2 ? 0xffaa66 : 0x00e5ff, 5);
             if (a.userData.hp <= 0) {
               combo++; comboTimer = 140;
               const mult = Math.max(1, Math.min(8, Math.floor(combo / 3) + 1)) * scoreMultiplier;
@@ -1020,15 +1231,17 @@
               document.getElementById('score2').textContent = score2;
               if (combo > 1) {
                 const ce = document.getElementById('combo');
-                ce.textContent = `Combo x${mult}`; ce.classList.add('show');
+                ce.textContent = `Combo x${mult}`;
+                ce.classList.add('show');
               }
               if (Math.random() < 0.18) spawnPowerup(a.position);
               createExplosion(a.position, 0xff8844, 14);
               SFX.explosion();
               scene.remove(a); asteroids.splice(j, 1);
-              const nextLv = Math.floor(score / 1200) + 1;
+              const nextLv = Math.floor((score + score2) / 1200) + 1;
               if (nextLv > level) {
-                level = nextLv; difficulty = Math.min(2.2, 1 + (level - 1) * 0.14);
+                level = nextLv;
+                difficulty = Math.min(2.2, 1 + (level - 1) * 0.14);
                 document.getElementById('level').textContent = level;
                 SFX.level();
                 if (level % 3 === 0 && bossCount < level / 3) { bossCount++; bossPending = true; }
@@ -1037,13 +1250,17 @@
             break;
           }
         }
+        // Player 1 & Player 2 bullets hitting boss
         if (!hit && boss && b.position.distanceTo(boss.position) < 3.6) {
-          hit = true; boss.userData.hp--;
+          hit = true;
+          boss.userData.hp--;
           createExplosion(b.position, 0xff4444, 6);
           document.getElementById('boss-bar').style.width = Math.max(0, boss.userData.hp / boss.userData.maxHp * 100) + '%';
           if (boss.userData.hp <= 0) {
-            score += 1000 * scoreMultiplier;
+            if (b.userData.owner === 2) score2 += 1000 * scoreMultiplier;
+            else score += 1000 * scoreMultiplier;
             document.getElementById('score').textContent = score;
+            document.getElementById('score2').textContent = score2;
             createExplosion(boss.position, 0xff2244, 34);
             SFX.explosion();
             scene.remove(boss); boss = null;
@@ -1054,58 +1271,88 @@
         if (hit) { scene.remove(b); bullets.splice(i, 1); }
       }
 
+      // Asteroids update & collisions
       for (let i = asteroids.length - 1; i >= 0; i--) {
         const a = asteroids[i];
         a.position.z += a.userData.speed;
-        a.rotation.x += a.userData.rotSpeed; a.rotation.y += a.userData.rotSpeed * 0.7;
-        if (ship && a.position.distanceTo(ship.position) < a.userData.size + 1.1 && invincible <= 0) {
-          createExplosion(a.position, 0xff3355, 18); SFX.hit();
-          scene.remove(a); asteroids.splice(i, 1);
-          if (!shieldActive) { lives--; invincible = 55; updateLivesUI(); if (lives <= 0) { gameOver(); return; } }
-          continue;
+        a.rotation.x += a.userData.rotSpeed;
+        a.rotation.y += a.userData.rotSpeed * 0.7;
+
+        let collided = false;
+        for (const s of [ship, ship2]) {
+          if (s && a.position.distanceTo(s.position) < a.userData.size + 1.1 && invincible <= 0) {
+            collided = true;
+            createExplosion(a.position, 0xff3355, 18);
+            SFX.hit();
+            if (!shieldActive) {
+              lives--; invincible = 55; updateLivesUI();
+              if (lives <= 0) { gameOver(); return; }
+            } else {
+              invincible = 30;
+            }
+            break;
+          }
         }
-        if (a.position.z > 18) { scene.remove(a); asteroids.splice(i, 1); }
+        if (collided || a.position.z > 18) {
+          scene.remove(a); asteroids.splice(i, 1);
+        }
       }
 
+      // Boss movement & attacks
       if (boss) {
         boss.position.z = Math.min(-18, boss.position.z + boss.userData.speed * 0.45);
         boss.position.x = Math.sin(frame * 0.025) * 9;
         boss.position.y = Math.cos(frame * 0.018) * 3.5;
-        boss.rotation.x += boss.userData.rotSpeed; boss.rotation.y += boss.userData.rotSpeed;
+        boss.rotation.x += boss.userData.rotSpeed;
+        boss.rotation.y += boss.userData.rotSpeed;
         if (++boss.userData.shootTimer > 55) {
           boss.userData.shootTimer = 0;
           for (const ox of [-2.2, 0, 2.2]) {
             const m = new THREE.Mesh(BULLET_GEO, bulletMat(0xff2244));
             m.position.set(boss.position.x + ox, boss.position.y, boss.position.z + 2.5);
-            m.userData = { vx: ox * 0.03, vy: 0, vz: 1.05, owner: 2 };
-            scene.add(m); bullets.push(m);
+            m.userData = { vx: ox * 0.03, vy: 0, vz: 1.05, owner: 3 };
+            scene.add(m);
+            bullets.push(m);
           }
         }
         bossContact();
       }
 
+      // Powerups update & pickup (P1 or P2)
       for (let i = powerups.length - 1; i >= 0; i--) {
         const p = powerups[i];
-        p.position.z += 0.45; p.rotation.x += 0.05; p.rotation.y += 0.07;
-        if (ship && p.position.distanceTo(ship.position) < 2.0) {
-          SFX.powerup();
-          if (p.userData.type === 'shield') { shieldActive = true; shieldTimer = 420; setShield(true); }
-          else if (p.userData.type === 'double') { doubleShot = true; doubleShotTimer = 480; }
-          else { scoreMultiplier = 2; multiplierTimer = 480; }
-          updatePowerUI();
-          scene.remove(p); powerups.splice(i, 1); continue;
+        p.position.z += 0.45;
+        p.rotation.x += 0.05;
+        p.rotation.y += 0.07;
+        let picked = false;
+        for (const s of [ship, ship2]) {
+          if (s && p.position.distanceTo(s.position) < 2.0) {
+            picked = true;
+            SFX.powerup();
+            if (p.userData.type === 'shield') { shieldActive = true; shieldTimer = 420; setShield(true); }
+            else if (p.userData.type === 'double') { doubleShot = true; doubleShotTimer = 480; }
+            else { scoreMultiplier = 2; multiplierTimer = 480; }
+            updatePowerUI();
+            break;
+          }
         }
-        if (p.position.z > 18) { scene.remove(p); powerups.splice(i, 1); }
+        if (picked || p.position.z > 18) {
+          scene.remove(p); powerups.splice(i, 1);
+        }
       }
 
+      // Particles update
       for (let i = particles.length - 1; i >= 0; i--) {
         const pt = particles[i];
-        pt.position.x += pt.userData.vx; pt.position.y += pt.userData.vy; pt.position.z += pt.userData.vz;
+        pt.position.x += pt.userData.vx;
+        pt.position.y += pt.userData.vy;
+        pt.position.z += pt.userData.vz;
         if (--pt.userData.life <= 0) { scene.remove(pt); particles.splice(i, 1); }
       }
 
       document.getElementById('speed-fill').style.width = Math.min(100, 25 + (difficulty - 1) * 60) + '%';
 
+      // Broadcast authoritative snapshot regularly (~30 Hz)
       if (isMulti && isHost && frame % 2 === 0) {
         send({ type: 'state', snap: buildSnap() });
       }
@@ -1114,8 +1361,20 @@
     function animate() {
       requestAnimationFrame(animate);
       const dt = Math.min(0.05, clock ? clock.getDelta() : 0.016);
+
+      // Stars & nebula scroll continuously for BOTH host and guest
+      updateBackground(dt);
+
       acc += dt;
-      while (acc >= 1 / 60) { update(1 / 60); acc -= 1 / 60; }
+      while (acc >= 1 / 60) {
+        update(1 / 60);
+        acc -= 1 / 60;
+      }
+
+      // Guest interpolates & advances asteroids/bullets/boss every single frame
+      if (isMulti && !isHost && gameRunning && !paused) {
+        animateGuestWorld(dt);
+      }
 
       if (shake > 0) {
         camera.position.set((Math.random() - 0.5) * shake, 5.5 + (Math.random() - 0.5) * shake, 15);
