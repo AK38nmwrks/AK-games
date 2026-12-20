@@ -104,6 +104,9 @@
       word-break: break-all; display: none;
     }
     #status { font-size: 13px; opacity: 0.7; margin-top: 6px; }
+    #peer-id-display, #join-id { user-select: text; -webkit-user-select: text; cursor: pointer; }
+    #fire-btn { position: absolute; right: 22px; bottom: 70px; width: 92px; height: 92px; border-radius: 50%; border: 2px solid #00e5ff; background: rgba(0,229,255,.15); color: #e0f7ff; font-weight: 800; display: none; z-index: 5; touch-action: none; }
+    @media (pointer: coarse) { #fire-btn { display: block; } }
   </style>
 </head>
 <body>
@@ -134,11 +137,12 @@
       <div id="boss-name">BOSS</div>
       <div id="boss-bar-wrap"><div id="boss-bar"></div></div>
       <div id="powerups"></div>
-      <div id="controls-hint">← → ↑ ↓ / WASD : diriger  •  Espace : tirer  •  P : pause</div>
+      <div id="controls-hint">← → ↑ ↓ / ZQSD : diriger  •  Espace : tirer  •  P : pause</div>
       <div id="speed-bar"><div id="speed-fill"></div></div>
     </div>
   </div>
 
+  <button id="fire-btn">TIR</button>
   <div id="message">
     <h1 id="msg-title">NEBULA DRIFT</h1>
     <p id="msg-text">Choisis un mode de jeu</p>
@@ -152,9 +156,11 @@
       <div id="peer-id-display"></div>
       <input type="text" id="join-id" placeholder="ID de la partie" style="display:none" />
       <button class="menu-btn" id="btn-connect" style="display:none">CONNECTER</button>
+      <button class="menu-btn secondary" id="btn-back" onclick="location.reload()">RETOUR</button>
       <div id="status"></div>
     </div>
     <button id="start-btn" style="display:none">JOUER</button>
+    <button id="menu-back" class="menu-btn secondary" style="display:none" onclick="location.reload()">MENU</button>
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -217,7 +223,7 @@
     const CONFIG = {
       lateralSpeed: 0.32,
       verticalSpeed: 0.25,
-      bulletSpeed: 2.4,
+      bulletSpeed: 1.8,
       maxAsteroids: 26,
       lives: 3
     };
@@ -249,10 +255,114 @@
     let peer = null, conn = null;
     let remoteInput = { mx: 0, my: 0, shoot: false };
     let localPlayer = 1;
+    let acc = 0, bossCount = 0, bossPending = false, hostCode = "";
+    const touch = { on: false, mx: 0, my: 0, fire: false, id: null, ox: 0, oy: 0 };
+    const PEER_OPTS = { config: { iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:global.stun.twilio.com:3478" }, { urls: "turn:openrelay.metered.ca:80", username: "openrelayproject", credential: "openrelayproject" }] } };
+    function makeCode() { const c = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; let s = ""; for (let i = 0; i < 5; i++) s += c[Math.floor(Math.random() * c.length)]; return s; }
+    const BULLET_GEO = BULLET_GEO, PART_GEO = new THREE.SphereGeometry(0.15, 4, 4), TRAIL_GEO = TRAIL_GEO, FLASH_GEO = new THREE.SphereGeometry(0.45, 8, 8), _bm = {}, _fm = {};
+    function bulletMat(c) { return _bm[c] || (_bm[c] = new THREE.MeshBasicMaterial({ color: c })); }
+    function muzzleFlash(c) { return new THREE.Mesh(FLASH_GEO, _fm[c] || (_fm[c] = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }))); }
+    function setShield(v) { [ship, ship2].forEach(s => { const sh = s && s.getObjectByName("shield"); if (sh) sh.visible = v; }); }
+    function saveBest(v) { let b = 0; try { b = +localStorage.getItem("nebula_best") || 0; if (v > b) { b = v; localStorage.setItem("nebula_best", String(b)); } } catch (e) {} return b; }
+    function bossContact() {
+      if (!boss || invincible > 0) return;
+      for (const s of [ship, ship2]) {
+        if (s && s.position.distanceTo(boss.position) < 3.8) {
+          if (shieldActive) { invincible = 30; createExplosion(s.position, 0x00ffcc, 14); return; }
+          lives--; invincible = 55; updateLivesUI(); createExplosion(s.position, 0xff2244, 26); SFX.hit();
+          if (lives <= 0) gameOver();
+          return;
+        }
+      }
+    }
+    const tc = document.getElementById("canvas-container"), fb = document.getElementById("fire-btn");
+    tc.addEventListener("touchstart", e => { ensureAudio(); for (const o of e.changedTouches) if (o.clientX < innerWidth * 0.6 && touch.id === null) { touch.id = o.identifier; touch.ox = o.clientX; touch.oy = o.clientY; touch.on = true; } e.preventDefault(); }, { passive: false });
+    tc.addEventListener("touchmove", e => { for (const o of e.changedTouches) if (o.identifier === touch.id) { const dx = o.clientX - touch.ox, dy = o.clientY - touch.oy, m = Math.min(1, Math.hypot(dx, dy) / 50), a = Math.atan2(dy, dx); touch.mx = Math.cos(a) * m; touch.my = -Math.sin(a) * m; } e.preventDefault(); }, { passive: false });
+    const tEnd = e => { for (const o of e.changedTouches) if (o.identifier === touch.id) { touch.id = null; touch.on = false; touch.mx = touch.my = 0; } };
+    tc.addEventListener("touchend", tEnd); tc.addEventListener("touchcancel", tEnd);
+    fb.addEventListener("pointerdown", e => { e.preventDefault(); ensureAudio(); touch.fire = true; });
+    ["pointerup", "pointercancel", "pointerleave"].forEach(v => fb.addEventListener(v, () => { touch.fire = false; }));
+    /* --- synchro multijoueur : l hôte envoie tout l état, l invité l affiche --- */
+    let gA = [], gB = [], gP = [], gBoss = null, gT = { s1: null, s2: null }, lastPw = "";
+    function buildSnap() {
+      const r = n => Math.round(n * 100) / 100;
+      return {
+        s1: ship ? [r(ship.position.x), r(ship.position.y)] : 0, s2: ship2 ? [r(ship2.position.x), r(ship2.position.y)] : 0,
+        a: asteroids.map(a => [r(a.position.x), r(a.position.y), r(a.position.z), r(a.userData.size), a.userData.type === "large" ? 2 : a.userData.type === "fast" ? 1 : 0]),
+        b: bullets.map(b => [r(b.position.x), r(b.position.y), r(b.position.z), b.userData.owner]),
+        p: powerups.map(p => [r(p.position.x), r(p.position.y), r(p.position.z), ["shield", "double", "multiplier"].indexOf(p.userData.type)]),
+        bo: boss ? [r(boss.position.x), r(boss.position.y), r(boss.position.z), boss.userData.hp, boss.userData.maxHp] : 0,
+        sc: score, sc2: score2, lv: level, li: lives, cb: combo, iv: invincible > 0 ? 1 : 0, pw: [shieldActive ? 1 : 0, doubleShot ? 1 : 0, scoreMultiplier]
+      };
+    }
+    function sync(list, data, make, place) {
+      while (list.length > data.length) scene.remove(list.pop());
+      for (let i = 0; i < data.length; i++) { if (!list[i]) { list[i] = make(); scene.add(list[i]); } place(list[i], data[i]); }
+    }
+    function applySnap(s) {
+      if (!s || !gameRunning) return;
+      gT.s1 = s.s1; gT.s2 = s.s2;
+      sync(gA, s.a, () => { const m = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.85, metalness: 0.25 })); m.userData = { disp: true, k: "" }; return m; },
+        (m, d) => { const k = d[3] + "_" + d[4]; if (m.userData.k !== k) { m.userData.k = k; m.geometry.dispose(); m.geometry = new THREE.IcosahedronGeometry(d[3], d[4] === 2 ? 1 : 0); m.material.color.setHex([0x665544, 0xaa5533, 0x554433][d[4]]); } m.position.set(d[0], d[1], d[2]); m.rotation.x += 0.03; m.rotation.y += 0.02; });
+      sync(gB, s.b, () => new THREE.Mesh(BULLET_GEO, bulletMat(0x00ffcc)),
+        (m, d) => { m.material = bulletMat(d[3] === 2 ? 0xffaa66 : (s.pw[1] ? 0xff66ff : 0x00ffcc)); m.position.set(d[0], d[1], d[2]); });
+      sync(gP, s.p, () => { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), new THREE.MeshBasicMaterial({ color: 0xffffff })); m.userData = { disp: true }; return m; },
+        (m, d) => { m.material.color.setHex([0x00ffcc, 0xff66ff, 0xffcc00][d[3]]); m.position.set(d[0], d[1], d[2]); m.rotation.x += 0.05; m.rotation.y += 0.07; });
+      if (s.bo) {
+        if (!gBoss) {
+          gBoss = new THREE.Mesh(new THREE.IcosahedronGeometry(3.2, 1), new THREE.MeshStandardMaterial({ color: 0x882222, flatShading: true, metalness: 0.4, roughness: 0.6, emissive: 0x330000 }));
+          gBoss.userData = { disp: true }; scene.add(gBoss);
+          document.getElementById("boss-bar-wrap").style.display = "block"; document.getElementById("boss-name").style.display = "block";
+        }
+        gBoss.position.set(s.bo[0], s.bo[1], s.bo[2]); gBoss.rotation.x += 0.02; gBoss.rotation.y += 0.024;
+        document.getElementById("boss-bar").style.width = Math.max(0, s.bo[3] / s.bo[4] * 100) + "%";
+        document.getElementById("boss-name").textContent = "BOSS — NIVEAU " + s.lv;
+      } else if (gBoss) {
+        scene.remove(gBoss); gBoss = null;
+        document.getElementById("boss-bar-wrap").style.display = "none"; document.getElementById("boss-name").style.display = "none";
+      }
+      score = s.sc; score2 = s.sc2; combo = s.cb; invincible = s.iv ? 10 : 0;
+      document.getElementById("score").textContent = score; document.getElementById("score2").textContent = score2;
+      if (s.lv !== level) { level = s.lv; document.getElementById("level").textContent = level; SFX.level(); }
+      if (s.li !== lives) { lives = s.li; updateLivesUI(); }
+      const ce = document.getElementById("combo");
+      if (combo > 1) { ce.textContent = "Combo x" + combo; ce.classList.add("show"); } else ce.classList.remove("show");
+      const key = s.pw.join(",");
+      if (key !== lastPw) { lastPw = key; shieldActive = !!s.pw[0]; doubleShot = !!s.pw[1]; scoreMultiplier = s.pw[2]; updatePowerUI(); }
+    }
+    function lerpShips() {
+      if (gT.s1 && ship) { const dx = gT.s1[0] - ship.position.x; ship.position.x += dx * 0.35; ship.position.y += (gT.s1[1] - ship.position.y) * 0.35; ship.rotation.z = -dx * 0.5; }
+      if (gT.s2 && ship2) { const dx = gT.s2[0] - ship2.position.x; ship2.position.x += dx * 0.35; ship2.position.y += (gT.s2[1] - ship2.position.y) * 0.35; ship2.rotation.z = -dx * 0.5; }
+    }
+    function netHandle(d) {
+      switch (d.type) {
+        case "start": if (!isHost) { hideMenuButtons(); startGame(); } break;
+        case "rq": if (isHost) { startGame(); send({ type: "start" }); } break;
+        case "input": remoteInput = d.input || remoteInput; break;
+        case "state": if (!isHost) applySnap(d.snap); break;
+        case "over": if (!isHost) { score = d.score; score2 = d.score2; gameOver(); } break;
+      }
+      return true;
+    }
+    function onPeerLeft() {
+      remoteInput = { mx: 0, my: 0, shoot: false };
+      if (isHost) {
+        if (ship2) { scene.remove(ship2); ship2 = null; }
+        document.getElementById("p2-score-box").style.display = "none";
+        isMulti = false; conn = null;
+      } else if (gameRunning) {
+        gameRunning = false; showMessage("CONNEXION PERDUE", "L hôte a quitté la partie", null);
+        document.getElementById("menu-back").style.display = "inline-block";
+      }
+    }
+    window.addEventListener("blur", () => { for (const k in keys) keys[k] = false; });
+    document.addEventListener("visibilitychange", () => { if (document.hidden && gameRunning && !paused && !isMulti) togglePause(); });
 
     // ====================== INIT ======================
     function init() {
       scene = new THREE.Scene();
+      const _rem = scene.remove.bind(scene);
+      scene.remove = o => { _rem(o); if (o && o.userData && o.userData.disp) { o.geometry.dispose(); o.material.dispose(); } };
       scene.fog = new THREE.FogExp2(0x030b18, 0.0085);
 
       camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 600);
@@ -280,7 +390,7 @@
       window.addEventListener('resize', onResize);
       window.addEventListener('keydown', e => {
         keys[e.code] = true;
-        if (e.code === 'KeyP' && gameRunning) togglePause();
+        if (e.code === 'KeyP' && gameRunning && !e.repeat && !isMulti) togglePause();
         if (e.code === 'Space') e.preventDefault();
         ensureAudio();
       });
@@ -317,18 +427,22 @@
 
     // ====================== MULTIPLAYER ======================
     function startHost() {
+      if (peer) return;
+      if (typeof Peer === 'undefined') { document.getElementById('status').textContent = 'PeerJS indisponible (réseau bloqué ?)'; return; }
       ensureAudio();
       isMulti = true;
       isHost = true;
       localPlayer = 1;
       document.getElementById('status').textContent = 'Création de la partie...';
-      peer = new Peer();
+      peer = new Peer(isHost ? 'nebula-' + (hostCode = makeCode()) : undefined, PEER_OPTS);
       peer.on('open', id => {
         document.getElementById('peer-id-display').style.display = 'block';
-        document.getElementById('peer-id-display').textContent = 'ID : ' + id;
+        document.getElementById('peer-id-display').textContent = 'Code : ' + hostCode + ' (clique pour copier)';
+        document.getElementById('peer-id-display').onclick = () => { try { navigator.clipboard.writeText(hostCode); } catch (e) {} };
         document.getElementById('status').textContent = 'En attente d\'un joueur... Partage cet ID';
       });
       peer.on('connection', c => {
+        if (conn && conn.open) { c.close(); return; }
         conn = c;
         setupConnection();
         document.getElementById('status').textContent = 'Joueur connecté !';
@@ -341,25 +455,27 @@
         }, 600);
       });
       peer.on('error', err => {
-        document.getElementById('status').textContent = 'Erreur : ' + err.type;
+        document.getElementById('status').textContent = 'Erreur : ' + err.type; peer = null; conn = null;
       });
     }
 
     function joinGame() {
+      if (peer) return;
+      if (typeof Peer === 'undefined') { document.getElementById('status').textContent = 'PeerJS indisponible (réseau bloqué ?)'; return; }
       ensureAudio();
-      const id = document.getElementById('join-id').value.trim();
+      const id = document.getElementById('join-id').value.trim().toUpperCase();
       if (!id) return;
       isMulti = true;
       isHost = false;
       localPlayer = 2;
       document.getElementById('status').textContent = 'Connexion...';
-      peer = new Peer();
+      peer = new Peer(isHost ? 'nebula-' + (hostCode = makeCode()) : undefined, PEER_OPTS);
       peer.on('open', () => {
-        conn = peer.connect(id);
+        conn = peer.connect('nebula-' + id, { reliable: true });
         setupConnection();
       });
       peer.on('error', err => {
-        document.getElementById('status').textContent = 'Erreur : ' + err.type;
+        document.getElementById('status').textContent = 'Erreur : ' + err.type; peer = null; conn = null;
       });
     }
 
@@ -371,7 +487,7 @@
           document.getElementById('p2-score-box').style.display = 'block';
         }
       });
-      conn.on('data', data => {
+      conn.on('data', data => { if (netHandle(data)) return;
         if (data.type === 'start' && !isHost) {
           hideMenuButtons();
           startGame();
@@ -386,13 +502,13 @@
           doShoot(2);
         }
       });
-      conn.on('close', () => {
+      conn.on('close', () => { onPeerLeft();
         document.getElementById('status').textContent = 'Déconnecté';
       });
     }
 
     function send(data) {
-      if (conn && conn.open) conn.send(data);
+      if (conn && conn.open) conn.send(data); else if (conn && data.type === 'start') conn.on('open', () => conn.send(data));
     }
 
     function applyRemoteState(data) {
@@ -414,6 +530,7 @@
 
     // ====================== SHIP ======================
     function createShip(playerNum) {
+      if ((playerNum === 2 && ship2) || (playerNum === 1 && ship)) return;
       const group = new THREE.Group();
       const isP2 = playerNum === 2;
       const mainColor = isP2 ? 0xff66aa : 0x00e5ff;
@@ -534,7 +651,7 @@
       const asteroid = new THREE.Mesh(geo, mat);
       asteroid.position.set((Math.random() - 0.5) * 26, (Math.random() - 0.5) * 15, -80 - Math.random() * 45);
       asteroid.userData = {
-        type, speed: (0.55 + Math.random() * 0.35) * speedMul * difficulty,
+        type, speed: Math.min(1.0, (0.55 + Math.random() * 0.35) * speedMul * difficulty), disp: true,
         rotSpeed: (Math.random() - 0.5) * 0.055, size, hp
       };
       scene.add(asteroid);
@@ -552,12 +669,12 @@
       boss = new THREE.Mesh(geo, mat);
       boss.position.set(0, 0, -55);
       boss.userData = {
-        hp: 40 + level * 12,
-        maxHp: 40 + level * 12,
+        hp: 30 + level * 6,
+        maxHp: 30 + level * 6,
         speed: 0.22,
         rotSpeed: 0.02,
         shootTimer: 0,
-        phase: 0
+        phase: 0, disp: true
       };
       scene.add(boss);
       document.getElementById('boss-bar-wrap').style.display = 'block';
@@ -592,13 +709,13 @@
     function doShoot(playerNum) {
       const s = playerNum === 1 ? ship : ship2;
       if (!s) return;
-      const isDouble = playerNum === 1 ? doubleShot : false;
+      const isDouble = doubleShot;
       const color = playerNum === 2 ? 0xffaa66 : (isDouble ? 0xff66ff : 0x00ffcc);
 
       const createBullet = (ox = 0) => {
         const b = new THREE.Mesh(
           new THREE.SphereGeometry(0.14, 6, 6),
-          new THREE.MeshBasicMaterial({ color })
+          bulletMat(color)
         );
         b.position.copy(s.position);
         b.position.x += ox;
@@ -612,7 +729,7 @@
       else createBullet();
 
       SFX.shoot();
-      const flash = new THREE.PointLight(color, 2.2, 7);
+      const flash = muzzleFlash(color);
       flash.position.copy(s.position);
       flash.position.z -= 1.2;
       scene.add(flash);
@@ -639,13 +756,13 @@
     function createExplosion(pos, color = 0xff6600, count = 22) {
       for (let i = 0; i < count; i++) {
         const p = new THREE.Mesh(
-          new THREE.SphereGeometry(0.08 + Math.random() * 0.15, 4, 4),
+          PART_GEO,
           new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1 })
         );
         p.position.copy(pos);
         p.userData = {
           velocity: new THREE.Vector3((Math.random() - 0.5) * 0.75, (Math.random() - 0.5) * 0.75, (Math.random() - 0.5) * 0.75),
-          life: 1.0
+          life: 1.0, s0: 0.5 + Math.random() * 1.2
         };
         scene.add(p);
         particles.push(p);
@@ -676,10 +793,10 @@
       difficulty = 1.15;
       frame = 0;
       shieldActive = false; doubleShot = false; scoreMultiplier = 1;
-      invincible = 0; boss = null;
+      invincible = 0; if (boss) scene.remove(boss); boss = null; if (gBoss) { scene.remove(gBoss); gBoss = null; } shieldTimer = doubleShotTimer = multiplierTimer = comboTimer = 0; combo = 0; bossCount = 0; bossPending = false; lastPw = ""; remoteInput = { mx: 0, my: 0, shoot: false }; if (ship) { ship.rotation.set(0, 0, 0); ship.visible = true; } if (ship2) { ship2.rotation.set(0, 0, 0); ship2.visible = true; }
       gameRunning = true; paused = false;
 
-      [...asteroids, ...bullets, ...particles, ...powerups].forEach(o => scene.remove(o));
+      [...asteroids, ...bullets, ...particles, ...powerups, ...gA, ...gB, ...gP].forEach(o => scene.remove(o)); gA = []; gB = []; gP = [];
       if (boss) scene.remove(boss);
       asteroids = []; bullets = []; particles = []; powerups = []; boss = null;
 
@@ -699,14 +816,18 @@
     }
 
     function gameOver() {
+      if (!gameRunning) return;
+      if (isMulti && isHost) send({ type: 'over', score, score2 });
       gameRunning = false;
       const final = isMulti ? `J1 : ${score}  |  J2 : ${score2}` : `Score final : ${score}`;
-      showMessage('GAME OVER', final, 'REJOUER');
+      const bestScore = saveBest(isMulti ? Math.max(score, score2) : score);
+      showMessage('GAME OVER', final + '  •  Record : ' + bestScore, 'REJOUER');
+      document.getElementById('menu-back').style.display = 'inline-block';
       document.getElementById('start-btn').style.display = 'inline-block';
       document.getElementById('start-btn').onclick = () => {
         if (isMulti) {
           startGame();
-          if (isHost) send({ type: 'start' });
+          if (isHost) send({ type: 'start' }); else send({ type: 'rq' });
         } else startGame();
       };
     }
@@ -762,6 +883,7 @@
 
     function hideMessage() {
       document.getElementById('message').style.display = 'none';
+      document.getElementById('menu-back').style.display = 'none';
       document.getElementById('menu-buttons').style.display = 'none';
       document.getElementById('multi-panel').style.display = 'none';
     }
@@ -775,7 +897,7 @@
         score2 += points;
         document.getElementById('score2').textContent = score2;
       }
-      combo++;
+      combo = Math.min(combo + 1, 10);
       comboTimer = 100;
       const comboEl = document.getElementById('combo');
       if (combo > 1) {
@@ -787,7 +909,7 @@
         level = newLevel;
         document.getElementById('level').textContent = level;
         SFX.level();
-        if (level % 3 === 0) spawnBoss();
+        if (Math.floor(level / 3) > bossCount) bossPending = true;
       }
     }
 
@@ -795,7 +917,7 @@
     function update(delta) {
       if (!gameRunning || paused) return;
       frame++;
-      difficulty = 1.15 + (score + score2) / 750 + level * 0.1;
+      difficulty = Math.min(3, 1.15 + (score + score2) / 750 + level * 0.1);
 
       if (comboTimer > 0) { comboTimer--; if (comboTimer <= 0) { combo = 0; document.getElementById('combo').classList.remove('show'); } }
       if (shieldTimer > 0) {
@@ -810,6 +932,8 @@
       if (doubleShotTimer > 0) { doubleShotTimer--; if (doubleShotTimer <= 0) { doubleShot = false; updatePowerUI(); } }
       if (multiplierTimer > 0) { multiplierTimer--; if (multiplierTimer <= 0) { scoreMultiplier = 1; updatePowerUI(); } }
       if (invincible > 0) invincible--;
+      setShield(shieldActive);
+      [ship, ship2].forEach(s => { if (s) s.visible = invincible <= 0 || (frame % 6 < 3); });
       if (shake > 0) shake *= 0.88;
 
       let mx = 0, my = 0;
@@ -817,11 +941,12 @@
       if (keys['ArrowRight'] || keys['KeyD']) mx = 1;
       if (keys['ArrowUp'] || keys['KeyW']) my = 1;
       if (keys['ArrowDown'] || keys['KeyS']) my = -1;
+      if (touch.on) { mx = touch.mx; my = touch.my; }
 
       const myShip = localPlayer === 1 ? ship : ship2;
       const otherShip = localPlayer === 1 ? ship2 : ship;
 
-      if (myShip) {
+      if (myShip && !(isMulti && !isHost)) {
         const spd = 1 + difficulty * 0.14;
         myShip.position.x += mx * CONFIG.lateralSpeed * spd;
         myShip.position.y += my * CONFIG.verticalSpeed * spd;
@@ -829,7 +954,7 @@
         myShip.position.y = THREE.MathUtils.clamp(myShip.position.y, -7, 7);
         myShip.rotation.z = -mx * 0.3;
         myShip.rotation.x = my * 0.15;
-        if (keys['Space']) shoot();
+        if ((keys['Space'] || touch.fire) && !(isMulti && !isHost)) shoot();
         addEngineTrail(myShip, localPlayer === 1 ? 0xff00aa : 0xffaa00);
       }
 
@@ -839,28 +964,30 @@
         otherShip.position.y += (remoteInput.my || 0) * CONFIG.verticalSpeed * spd;
         otherShip.position.x = THREE.MathUtils.clamp(otherShip.position.x, -12, 12);
         otherShip.position.y = THREE.MathUtils.clamp(otherShip.position.y, -7, 7);
-        if (remoteInput.shoot) doShoot(localPlayer === 1 ? 2 : 1);
+        if (remoteInput.shoot && performance.now() - lastShot2 > (doubleShot ? 100 : 155)) { lastShot2 = performance.now(); doShoot(2); }
       }
 
       if (isMulti && !isHost && frame % 2 === 0) {
-        send({ type: 'input', input: { mx, my, shoot: !!keys['Space'] } });
+        send({ type: 'input', input: { mx, my, shoot: !!(keys['Space'] || touch.fire) } });
       }
 
-      if (isMulti && isHost && frame % 3 === 0) {
+      if (isMulti && isHost && frame % 2 === 0) {
         send({
-          type: 'state',
+          type: 'state', snap: buildSnap(),
           ship1: ship ? { x: ship.position.x, y: ship.position.y } : null,
           ship2: ship2 ? { x: ship2.position.x, y: ship2.position.y } : null,
           score, score2
         });
       }
 
+      if (isMulti && !isHost) lerpShips();
       const manageWorld = !isMulti || isHost;
 
       if (manageWorld) {
         const spawnRate = Math.max(11, Math.floor(42 / difficulty));
         if (frame % spawnRate === 0) spawnAsteroid();
         if (frame % 240 === 0 && Math.random() > 0.35) spawnPowerup();
+        if (bossPending && !boss) { bossPending = false; bossCount = Math.floor(level / 3); spawnBoss(); }
       }
 
       for (let i = asteroids.length - 1; i >= 0; i--) {
@@ -873,17 +1000,17 @@
         for (const s of ships) {
           const dist = s.position.distanceTo(a.position);
           if (dist < 1.35 + a.userData.size * 0.55) {
-            if (s === ship && shieldActive) {
+            if (shieldActive) {
               createExplosion(a.position, 0x00ffcc, 14);
               SFX.explosion();
               scene.remove(a); asteroids.splice(i, 1);
               break;
             }
-            if (invincible > 0 && s === ship) continue;
+            if (invincible > 0) continue;
             createExplosion(a.position, 0xff2244, 26);
             SFX.hit();
             scene.remove(a); asteroids.splice(i, 1);
-            if (s === ship) {
+            {
               lives--; invincible = 55; updateLivesUI();
               if (lives <= 0) { gameOver(); return; }
             }
@@ -894,7 +1021,7 @@
       }
 
       if (boss) {
-        boss.position.z += boss.userData.speed * 0.4;
+        if (boss.position.z < -24) boss.position.z += boss.userData.speed * 1.2; else boss.position.z = -24 + Math.sin(frame * 0.02) * 2;
         boss.rotation.x += boss.userData.rotSpeed;
         boss.rotation.y += boss.userData.rotSpeed * 1.2;
         boss.userData.shootTimer++;
@@ -909,13 +1036,14 @@
             );
             mini.position.copy(boss.position);
             mini.position.x += (k - 0.5) * 2;
-            mini.userData = { type: 'fast', speed: 0.9 * difficulty, rotSpeed: 0.04, size: 0.5, hp: 1 };
+            mini.userData = { disp: true, type: 'fast', speed: Math.min(1.0, 0.9 * difficulty), rotSpeed: 0.04, size: 0.5, hp: 1 };
             scene.add(mini);
             asteroids.push(mini);
           }
         }
 
-        if (boss.position.z > 12) {
+        bossContact();
+        if (boss && boss.position.z > 1e4) {
           lives--; updateLivesUI();
           createExplosion(boss.position, 0xff0000, 35);
           SFX.hit();
@@ -933,7 +1061,7 @@
 
         for (let j = asteroids.length - 1; j >= 0; j--) {
           const a = asteroids[j];
-          if (b.position.distanceTo(a.position) < 0.95 + a.userData.size * 0.5) {
+          if (b.position.distanceTo(a.position) < 1.4 + a.userData.size * 0.5) {
             a.userData.hp--;
             createExplosion(b.position, 0xffaa00, 7);
             scene.remove(b); bullets.splice(i, 1);
@@ -977,7 +1105,7 @@
         let collected = false;
         for (const s of targets) {
           if (s.position.distanceTo(p.position) < 1.65) {
-            if (s === ship) activatePowerup(p.userData.type);
+            activatePowerup(p.userData.type);
             createExplosion(p.position, p.material.color.getHex(), 12);
             SFX.powerup();
             scene.remove(p); powerups.splice(i, 1);
@@ -992,8 +1120,8 @@
         p.position.add(p.userData.velocity);
         p.userData.life -= 0.03;
         p.material.opacity = Math.max(0, p.userData.life);
-        p.scale.setScalar(Math.max(0.01, p.userData.life));
-        if (p.userData.life <= 0) { scene.remove(p); particles.splice(i, 1); }
+        p.scale.setScalar(Math.max(0.01, p.userData.life) * (p.userData.s0 || 1));
+        if (p.userData.life <= 0) { scene.remove(p); p.material.dispose(); particles.splice(i, 1); }
       }
 
       if (stars) {
@@ -1033,7 +1161,7 @@
 
     function animate() {
       requestAnimationFrame(animate);
-      update(clock.getDelta());
+      acc += Math.min(clock.getDelta(), 0.1); let steps = 0; while (acc >= 1 / 60 && steps < 5) { update(); acc -= 1 / 60; steps++; } if (steps === 5) acc = 0;
       renderer.render(scene, camera);
     }
 
