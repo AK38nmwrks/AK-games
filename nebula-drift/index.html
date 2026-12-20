@@ -298,6 +298,8 @@
     const PART_GEO = new THREE.SphereGeometry(0.15, 4, 4);
     const TRAIL_GEO = new THREE.BoxGeometry(0.06, 0.06, 0.9);
     const FLASH_GEO = new THREE.SphereGeometry(0.45, 8, 8);
+    const AST_GEO_SM = new THREE.IcosahedronGeometry(1, 0);
+    const AST_GEO_LG = new THREE.IcosahedronGeometry(1, 1);
     const _bm = {}, _fm = {};
 
     function bulletMat(c) {
@@ -374,16 +376,35 @@
     let gA = [], gB = [], gP = [], gBoss = null;
     let gT = { s1: null, s2: null };
     let lastPw = "";
+    let netSyncTimer = null;
+    let guestInputTimer = null;
+    let guestLocalShot = 0;
 
-    function readLocalInput() {
-      let mx = 0, my = 0;
-      if (keys['ArrowLeft'] || keys['KeyA'] || keys['KeyQ']) mx -= 1;
-      if (keys['ArrowRight'] || keys['KeyD']) mx += 1;
-      if (keys['ArrowUp'] || keys['KeyW'] || keys['KeyZ']) my += 1;
-      if (keys['ArrowDown'] || keys['KeyS']) my -= 1;
-      if (touch.on) { mx = touch.mx; my = touch.my; }
-      const shoot = !!(keys['Space'] || touch.fire);
-      return { mx, my, shoot };
+    function startNetTimers() {
+      stopNetTimers();
+      if (!isMulti) return;
+      if (isHost) {
+        // Authoritative 20 Hz snapshot broadcast
+        netSyncTimer = setInterval(() => {
+          if (gameRunning && !paused && conn && conn.open) {
+            send({ type: 'state', snap: buildSnap() });
+          }
+        }, 50);
+      } else {
+        // Guest 30 Hz input stream
+        guestInputTimer = setInterval(() => {
+          if (gameRunning && !paused && conn && conn.open) {
+            const inp = readLocalInput();
+            send({ type: 'input', input: inp });
+            if (inp.shoot) send({ type: 'shoot' });
+          }
+        }, 33);
+      }
+    }
+
+    function stopNetTimers() {
+      if (netSyncTimer) { clearInterval(netSyncTimer); netSyncTimer = null; }
+      if (guestInputTimer) { clearInterval(guestInputTimer); guestInputTimer = null; }
     }
 
     function buildSnap() {
@@ -437,11 +458,11 @@
       gT.s2 = s.s2;
       if (typeof s.df === "number") difficulty = s.df;
 
-      // Sync asteroids with velocity metadata for smooth between-packet motion
+      // Sync asteroids with shared geometries & velocity metadata for smooth between-packet motion
       sync(gA, s.a,
         () => {
           const m = new THREE.Mesh(
-            new THREE.BufferGeometry(),
+            AST_GEO_SM,
             new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.85, metalness: 0.25 })
           );
           m.userData = { disp: true, k: "", speed: 0.6 };
@@ -451,8 +472,8 @@
           const k = d[3] + "_" + d[4];
           if (m.userData.k !== k) {
             m.userData.k = k;
-            m.geometry.dispose();
-            m.geometry = new THREE.IcosahedronGeometry(d[3], d[4] === 2 ? 1 : 0);
+            m.geometry = d[4] === 2 ? AST_GEO_LG : AST_GEO_SM;
+            m.scale.setScalar(d[3]);
             m.material.color.setHex([0x665544, 0xaa5533, 0x554433][d[4]]);
             m.material.emissive.setHex(d[4] === 1 ? 0x331100 : 0x000000);
           }
@@ -1117,10 +1138,12 @@
       document.getElementById('combo').classList.remove('show');
       document.getElementById('message').style.display = 'none';
       gameRunning = true;
+      startNetTimers();
     }
 
     function gameOver() {
       gameRunning = false;
+      stopNetTimers();
       if (isMulti && isHost) send({ type: 'over', score, score2 });
       const best = saveBest(Math.max(score, score2));
       const text = isMulti
@@ -1141,20 +1164,43 @@
       renderer.setSize(window.innerWidth, window.innerHeight);
     }
 
-    // ====================== UPDATE & LOOP ======================
+    function readLocalInput() {
+      let mx = 0, my = 0;
+      if (keys.ArrowLeft || keys.KeyA || keys.KeyQ) mx -= 1;
+      if (keys.ArrowRight || keys.KeyD) mx += 1;
+      if (keys.ArrowUp || keys.KeyW || keys.KeyZ) my += 1;
+      if (keys.ArrowDown || keys.KeyS) my -= 1;
+      if (touch.on) {
+        mx += touch.mx;
+        my += touch.my;
+      }
+      const len = Math.hypot(mx, my);
+      if (len > 1) { mx /= len; my /= len; }
+      return { mx, my, shoot: Boolean(keys.Space || touch.fire) };
+    }
+
     function update(dt) {
       if (!gameRunning || paused) return;
 
-      // GUEST (Player 2): send inputs continuously + local prediction on ship2
+      // GUEST (Player 2): immediate local prediction for ship2 + local muzzle flash & SFX
       if (isMulti && !isHost) {
         const inp = readLocalInput();
-        send({ type: 'input', input: inp });
         if (ship2) {
           ship2.position.x = THREE.MathUtils.clamp(ship2.position.x + inp.mx * CONFIG.lateralSpeed, -13, 13);
           ship2.position.y = THREE.MathUtils.clamp(ship2.position.y + inp.my * CONFIG.verticalSpeed, -7, 7);
           ship2.rotation.z = THREE.MathUtils.lerp(ship2.rotation.z, -inp.mx * 0.45, 0.2);
+          if (inp.shoot) {
+            const now = performance.now();
+            if (now - guestLocalShot >= 170) {
+              guestLocalShot = now;
+              const flash = muzzleFlash(0xffaa66);
+              flash.position.set(ship2.position.x, ship2.position.y, ship2.position.z - 1.4);
+              scene.add(flash);
+              setTimeout(() => scene.remove(flash), 45);
+              SFX.shoot();
+            }
+          }
         }
-        if (inp.shoot) send({ type: 'shoot' });
         return;
       }
 
@@ -1351,11 +1397,6 @@
       }
 
       document.getElementById('speed-fill').style.width = Math.min(100, 25 + (difficulty - 1) * 60) + '%';
-
-      // Broadcast authoritative snapshot regularly (~30 Hz)
-      if (isMulti && isHost && frame % 2 === 0) {
-        send({ type: 'state', snap: buildSnap() });
-      }
     }
 
     function animate() {
