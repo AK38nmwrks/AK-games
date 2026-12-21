@@ -1,0 +1,117 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>AK Games — Jalon 1 (prototype à pied)</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: none;
+    }
+    body {
+      background: #0d1321;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      color: #f8fafc;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    #canvas-container { width: 100vw; height: 100vh; height: 100dvh; display: block; }
+    canvas { touch-action: none; }
+    .hud {
+      position: fixed;
+      top: calc(14px + env(safe-area-inset-top, 0px));
+      left: calc(14px + env(safe-area-inset-left, 0px));
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      border-radius: 12px;
+      padding: 12px 16px;
+      backdrop-filter: blur(8px);
+      font-size: 13px;
+      line-height: 1.5;
+      max-width: 300px;
+      pointer-events: none;
+      z-index: 5;
+    }
+    .hud h1 {
+      font-size: 14px;
+      color: #fbbf24;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+    .hud .stat { color: #94a3b8; }
+    .hud .val { color: #f8fafc; font-weight: 700; }
+    .badge {
+      display: inline-block;
+      margin-top: 6px;
+      padding: 2px 8px;
+      border-radius: 99px;
+      background: rgba(16, 185, 129, 0.2);
+      border: 1px solid rgba(16, 185, 129, 0.5);
+      color: #6ee7b7;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .controls {
+      position: fixed;
+      top: calc(14px + env(safe-area-inset-top, 0px));
+      right: calc(14px + env(safe-area-inset-right, 0px));
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 12px;
+      padding: 8px 14px;
+      font-size: 12px;
+      line-height: 1.5;
+      color: #cbd5e1;
+      pointer-events: none;
+      z-index: 5;
+    }
+    .controls .touch-only { display: none; }
+    @media (pointer: coarse) {
+      .controls .pc-only { display: none; }
+      .controls .touch-only { display: inline; }
+    }
+    #boot-error {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: #0d1321;
+      color: #fca5a5;
+      padding: 32px;
+      font-size: 16px;
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div class="hud">
+    <h1>AK Games — Jalon 1</h1>
+    <div><span class="stat">Chunks :</span> <span class="val" id="hud-chunks">—</span></div>
+    <div><span class="stat">Colliders actifs :</span> <span class="val" id="hud-colliders">—</span></div>
+    <div><span class="stat">Surface :</span> <span class="val" id="hud-surface">—</span></div>
+    <div><span class="stat">Position :</span> <span class="val" id="hud-pos">—</span></div>
+    <div><span class="stat">FPS :</span> <span class="val" id="hud-fps">—</span></div>
+    <div class="badge">Prototype à pied</div>
+  </div>
+
+  <div class="controls">
+    <span class="pc-only">ZQSD / WASD / Flèches : marcher • Maj : sprint • Espace : saut<br>Clic maintenu + glisser : caméra • P / Échap : pause</span>
+    <span class="touch-only">Joystick à gauche (à fond = sprint) • Glisser à droite : caméra • SAUT</span>
+  </div>
+
+  <div id="boot-error"></div>
+  <noscript>JavaScript est requis pour AK Games.</noscript>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
