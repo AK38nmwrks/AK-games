@@ -1,64 +1,119 @@
-
 /**
  * AK Games — src/entities/PlayerView.js
- * Représentation visuelle provisoire du joueur.
+ *
+ * Représentation visuelle du joueur : personnage low-poly animé procéduralement.
+ * Coût : 10 meshes, 1 matériau partagé (couleurs par sommet), aucune allocation par frame.
  */
+
+import { BONES, DIM, buildBoneGeometry } from './CharacterMesh.js';
+import { CharacterAnimator } from './CharacterAnimator.js';
 
 export class PlayerView {
   constructor(THREE, scene, player) {
     this.THREE = THREE;
     this.scene = scene;
 
-    const r = player?.radius ?? 0.45;
-    const h = player?.height ?? 1.8;
-    const bodyH = Math.max(0.01, h - 2 * r);
+    this.animator = new CharacterAnimator();
 
-    this.group = new THREE.Group();
-    this.group.name = 'player_view';
-
-    this.bodyMat = new THREE.MeshStandardMaterial({
-      color: 0x38bdf8,
-      emissive: 0x0369a1,
-      roughness: 0.6
+    this.material = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.75,
+      metalness: 0.0
     });
 
-    this.noseMat = new THREE.MeshStandardMaterial({
-      color: 0xfbbf24,
-      roughness: 0.5
-    });
+    this.root = new THREE.Group();
+    this.root.name = 'player_view';
+    this.body = new THREE.Group();
+    this.body.name = 'player_body';
+    this.root.add(this.body);
 
-    this.geometries = [
-      new THREE.CylinderGeometry(r, r, bodyH, 12),
-      new THREE.SphereGeometry(r, 12, 8),
-      new THREE.BoxGeometry(0.22, 0.22, 0.34)
-    ];
+    this.group = this.root;
+    this.bones = { body: this.body };
+    this.geometries = [];
 
-    const body = new THREE.Mesh(this.geometries[0], this.bodyMat);
-    body.position.y = r + bodyH / 2;
+    for (const spec of BONES) {
+      const data = buildBoneGeometry(spec.parts);
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
+      geometry.setAttribute('normal', new THREE.BufferAttribute(data.normals, 3));
+      geometry.setAttribute('color', new THREE.BufferAttribute(data.colors, 3));
+      geometry.setIndex(new THREE.BufferAttribute(data.indices, 1));
+      this.geometries.push(geometry);
 
-    const bottom = new THREE.Mesh(this.geometries[1], this.bodyMat);
-    bottom.position.y = r;
+      const bone = new THREE.Group();
+      bone.name = `bone_${spec.name}`;
+      bone.position.set(spec.pivot[0], spec.pivot[1], spec.pivot[2]);
+      bone.add(new THREE.Mesh(geometry, this.material));
 
-    const top = new THREE.Mesh(this.geometries[1], this.bodyMat);
-    top.position.y = h - r;
+      const parent = this.bones[spec.parent];
+      if (!parent) throw new Error(`[PlayerView] os parent introuvable : ${spec.parent}`);
+      parent.add(bone);
+      this.bones[spec.name] = bone;
+    }
 
-    const nose = new THREE.Mesh(this.geometries[2], this.noseMat);
-    nose.position.set(0, h - r - 0.1, -(r + 0.05));
+    scene.add(this.root);
 
-    this.group.add(body, bottom, top, nose);
-    scene.add(this.group);
+    this._hasPrev = false;
+    this._prevX = 0;
+    this._prevZ = 0;
+    this._lastClock = null;
+    this.speed = 0;
+
+    if (player) this.sync(player, 0);
   }
 
-  sync(player) {
-    this.group.position.set(player.x, player.y, player.z);
-    this.group.rotation.y = player.yaw;
+  sync(player, delta) {
+    let dt = delta;
+    if (dt === undefined) {
+      const now = performance.now();
+      dt = this._lastClock === null ? 0 : (now - this._lastClock) / 1000;
+      this._lastClock = now;
+    }
+
+    const facingYaw = player.facingYaw ?? player.yaw ?? 0;
+    const isGrounded = player.isGrounded ?? player.grounded ?? true;
+    const verticalVelocity = player.verticalVelocity ?? player.vy ?? 0;
+
+    this.root.position.set(player.x, player.y, player.z);
+    this.root.rotation.y = facingYaw;
+
+    let speed = 0;
+    if (this._hasPrev && dt > 1e-4) {
+      const dist = Math.hypot(player.x - this._prevX, player.z - this._prevZ);
+      if (dist < 3) speed = dist / dt;
+    }
+    this._prevX = player.x;
+    this._prevZ = player.z;
+    this._hasPrev = true;
+    this.speed = speed;
+
+    const pose = this.animator.update(
+      { speed, grounded: isGrounded, vy: verticalVelocity },
+      dt
+    );
+
+    const b = this.bones;
+    b.body.position.y = pose.bodyY;
+
+    b.upper.position.y = DIM.hipHeight + pose.breath;
+    b.upper.rotation.set(pose.upperLean, pose.upperTwist, 0);
+    b.head.rotation.x = pose.headX;
+
+    b.armL.rotation.set(pose.shoulderL, 0, pose.rollL);
+    b.armR.rotation.set(pose.shoulderR, 0, pose.rollR);
+    b.foreArmL.rotation.x = pose.elbowL;
+    b.foreArmR.rotation.x = pose.elbowR;
+
+    b.legL.rotation.x = pose.hipL;
+    b.legR.rotation.x = pose.hipR;
+    b.shinL.rotation.x = -pose.kneeL;
+    b.shinR.rotation.x = -pose.kneeR;
   }
 
   dispose() {
-    if (this.scene) this.scene.remove(this.group);
+    if (this.scene) this.scene.remove(this.root);
     for (const g of this.geometries) g.dispose();
-    this.bodyMat.dispose();
-    this.noseMat.dispose();
+    this.geometries.length = 0;
+    this.material.dispose();
   }
 }
-
