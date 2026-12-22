@@ -27,6 +27,11 @@ export class InputManager {
     this.lastPointerY = 0;
     this.lookSensitivity = 0.0022;
 
+    // Suivi du curseur souris sans clic.
+    this.mouseWasInside = false;
+    this.lastMouseX = 0;
+    this.lastMouseY = 0;
+
     this.joystickActive = false;
     this.joystickX = 0;
     this.joystickY = 0;
@@ -53,6 +58,7 @@ export class InputManager {
 
     window.addEventListener('keydown', this._onKeyDown, { passive: false });
     window.addEventListener('keyup', this._onKeyUp);
+
     this.eventTarget.addEventListener('pointerdown', this._onPointerDown);
 
     window.addEventListener('pointerup', this._onPointerUp);
@@ -68,6 +74,7 @@ export class InputManager {
   dispose() {
     window.removeEventListener('keydown', this._onKeyDown);
     window.removeEventListener('keyup', this._onKeyUp);
+
     this.eventTarget.removeEventListener('pointerdown', this._onPointerDown);
 
     window.removeEventListener('pointerup', this._onPointerUp);
@@ -82,12 +89,19 @@ export class InputManager {
 
   _onBlur() {
     this.keys = Object.create(null);
+
     this.pointerDown = false;
     this.activePointerId = null;
+    this.mouseWasInside = false;
+
     this.joystickActive = false;
     this.touchSprint = false;
+
     this.moveX = 0;
     this.moveZ = 0;
+    this.lookX = 0;
+    this.lookY = 0;
+
     this.sprint = false;
     this.accelerate = false;
     this.brake = false;
@@ -96,12 +110,17 @@ export class InputManager {
   _onKeyDown(e) {
     this.keys[e.code] = true;
 
-    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+    if (
+      ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)
+    ) {
       e.preventDefault();
     }
 
     if (e.code === 'KeyE') this.interact = true;
-    if ((e.code === 'KeyP' || e.code === 'Escape') && !e.repeat) this.pause = true;
+
+    if ((e.code === 'KeyP' || e.code === 'Escape') && !e.repeat) {
+      this.pause = true;
+    }
 
     if (e.code === 'Space' && this.context === 'onFoot' && !e.repeat) {
       this.jump = true;
@@ -117,6 +136,7 @@ export class InputManager {
 
     this.pointerDown = true;
     this.activePointerId = e.pointerId ?? null;
+
     this.lastPointerX = e.clientX;
     this.lastPointerY = e.clientY;
 
@@ -132,13 +152,52 @@ export class InputManager {
   }
 
   _onPointerMove(e) {
+    // SOURIS / PAVÉ TACTILE :
+    // La caméra tourne sans avoir besoin de cliquer.
+    if (e.pointerType === 'mouse') {
+      if (this.dom && typeof this.dom.getBoundingClientRect === 'function') {
+        const rect = this.dom.getBoundingClientRect();
+
+        const inside =
+          e.clientX >= rect.left &&
+          e.clientX <= rect.right &&
+          e.clientY >= rect.top &&
+          e.clientY <= rect.bottom;
+
+        if (!inside) {
+          this.mouseWasInside = false;
+          this.lastMouseX = e.clientX;
+          this.lastMouseY = e.clientY;
+          return;
+        }
+      }
+
+      if (this.mouseWasInside) {
+        const dx = e.clientX - this.lastMouseX;
+        const dy = e.clientY - this.lastMouseY;
+
+        this.lookX += dx * this.lookSensitivity;
+        this.lookY += dy * this.lookSensitivity;
+      }
+
+      this.lastMouseX = e.clientX;
+      this.lastMouseY = e.clientY;
+      this.mouseWasInside = true;
+
+      return;
+    }
+
+    // ÉCRAN TACTILE / STYLET :
+    // On conserve le déplacement du doigt avec contact.
     if (!this.pointerDown) return;
 
     if (
       this.activePointerId !== null &&
       e.pointerId !== undefined &&
       e.pointerId !== this.activePointerId
-    ) return;
+    ) {
+      return;
+    }
 
     const dx = e.clientX - this.lastPointerX;
     const dy = e.clientY - this.lastPointerY;
@@ -155,7 +214,9 @@ export class InputManager {
       this.activePointerId !== null &&
       e?.pointerId !== undefined &&
       e.pointerId !== this.activePointerId
-    ) return;
+    ) {
+      return;
+    }
 
     this.pointerDown = false;
     this.activePointerId = null;
@@ -166,7 +227,9 @@ export class InputManager {
       this.activePointerId !== null &&
       e?.pointerId !== undefined &&
       e.pointerId !== this.activePointerId
-    ) return;
+    ) {
+      return;
+    }
 
     this.pointerDown = false;
     this.activePointerId = null;
@@ -194,10 +257,27 @@ export class InputManager {
     let ix = 0;
     let iz = 0;
 
-    if (this.keys['KeyA'] || this.keys['KeyQ'] || this.keys['ArrowLeft']) ix -= 1;
-    if (this.keys['KeyD'] || this.keys['ArrowRight']) ix += 1;
-    if (this.keys['KeyW'] || this.keys['KeyZ'] || this.keys['ArrowUp']) iz -= 1;
-    if (this.keys['KeyS'] || this.keys['ArrowDown']) iz += 1;
+    if (
+      this.keys['KeyA'] ||
+      this.keys['KeyQ'] ||
+      this.keys['ArrowLeft']
+    ) ix -= 1;
+
+    if (
+      this.keys['KeyD'] ||
+      this.keys['ArrowRight']
+    ) ix += 1;
+
+    if (
+      this.keys['KeyW'] ||
+      this.keys['KeyZ'] ||
+      this.keys['ArrowUp']
+    ) iz -= 1;
+
+    if (
+      this.keys['KeyS'] ||
+      this.keys['ArrowDown']
+    ) iz += 1;
 
     if (this.joystickActive) {
       ix = this.joystickX;
@@ -236,9 +316,14 @@ export class InputManager {
   }
 
   consumeLook() {
-    const result = { x: this.lookX, y: this.lookY };
+    const result = {
+      x: this.lookX,
+      y: this.lookY
+    };
+
     this.lookX = 0;
     this.lookY = 0;
+
     return result;
   }
 
