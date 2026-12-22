@@ -65,7 +65,6 @@ export class Game {
     if (this.paused === nextPaused) return;
     this.paused = nextPaused;
 
-    // Purge les deltas/sauts accumulés lors d'une transition pause <-> reprise
     if (typeof this.input.consumeLook === 'function') {
       this.input.consumeLook();
     }
@@ -90,13 +89,11 @@ export class Game {
     if (!this.running) return;
     this._rafId = requestAnimationFrame(this._loop);
 
-    // 1. Temps (delta plafonné à 0.05s)
     const prev = this._lastTime ?? now;
     const rawDelta = (now - prev) / 1000;
     this._lastTime = now;
     const delta = Math.min(Math.max(rawDelta, 0), 0.05);
 
-    // Calcul FPS léger pour le HUD
     this._fpsFrames++;
     this._fpsAccum += delta;
     if (this._fpsAccum >= 0.5) {
@@ -105,7 +102,6 @@ export class Game {
       this._fpsAccum = 0;
     }
 
-    // 2. Lecture des entrées (maintenue même en pause pour pouvoir reprendre)
     if (typeof this.input.update === 'function') {
       this.input.update();
     }
@@ -116,42 +112,34 @@ export class Game {
 
     if (!this.paused) {
       try {
-        // 3. Caméra : orientation (yaw/pitch)
         if (typeof this.cameraController.updateLook === 'function') {
           this.cameraController.updateLook(this.input, delta);
         }
 
-        // 4. Synchronisation yaw joueur
         this.player.yaw = this.cameraController.yaw;
 
-        // 5. Monde : streaming des chunks autour du joueur
         const px = this.player.x ?? 0;
         const pz = this.player.z ?? 0;
         if (typeof this.world.update === 'function') {
           this.world.update(px, pz);
         }
 
-        // 6. Colliders actifs
         const colliders = typeof this.world.getActiveColliders === 'function'
           ? this.world.getActiveColliders(px, pz, this.colliderRadius)
           : { aabbs: [], circles: [], groundHeight: 0, surfaceType: 'sidewalk' };
 
-        // 7. Mise à jour du monde de collision
         if (this.collisionWorld && typeof this.collisionWorld.update === 'function') {
           this.collisionWorld.update(colliders);
         }
 
-        // 8. Physique / déplacement du joueur à pied
         if (typeof this.player.updateOnFoot === 'function') {
           this.player.updateOnFoot(this.input, this.collisionWorld, delta);
         }
 
-        // 9. Synchronisation visuelle du joueur
         if (this.playerView && typeof this.playerView.sync === 'function') {
           this.playerView.sync(this.player, delta);
         }
 
-        // 10. Caméra : suivi + anti-collision décor
         if (typeof this.cameraController.follow === 'function') {
           this.cameraController.follow(this.player, this.collisionWorld, delta);
         } else if (typeof this.cameraController.update === 'function') {
@@ -180,7 +168,6 @@ export class Game {
       });
     }
 
-    // 11. Rendu
     this.renderer.render(this.scene, this.camera);
   }
 
