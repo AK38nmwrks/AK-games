@@ -244,6 +244,7 @@
       <div class="glass skew-box px-4 py-2.5 rounded-xl min-w-[125px] sm:min-w-[155px]">
         <div class="unskew">
           <div id="hudSpeed" class="text-4xl sm:text-6xl font-black italic leading-none tracking-tighter font-mono">000</div>
+          <div class="text-sm font-bold font-mono">Rapport <span id="hudGear">N</span></div>
           <div class="text-[10px] font-bold uppercase tracking-[0.28em] text-amber-400 mt-1">KM/H</div>
         </div>
       </div>
@@ -429,7 +430,7 @@ function applyTuning(){var b=VEHICLE_CATALOG.find(function(v){return v.id===sele
 /* =========================================================================
    2. AUDIO SYNTHÉTISÉ (WEB AUDIO API)
    ========================================================================= */
-let audioCtx = null, engineOsc = null, engineOsc2 = null, engineFilter = null, engineGain = null, muted = false;
+let audioCtx = null, engineOsc = null, engineOsc2 = null, engineFilter = null, engineGain = null, muted = false, windGain = null, windFilter = null;
 
 function initAudio() {
   if (audioCtx) {
@@ -450,6 +451,12 @@ function initAudio() {
     filter.connect(engineGain);
     engineGain.connect(audioCtx.destination);
     engineOsc.start(); engineOsc2 = audioCtx.createOscillator(); engineOsc2.type = "square"; engineOsc2.frequency.value = 40; engineOsc2.connect(filter); engineOsc2.start(); engineFilter = filter;
+    const nb = audioCtx.createBuffer(1, audioCtx.sampleRate * 2, audioCtx.sampleRate), nd = nb.getChannelData(0);
+    for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+    const ns = audioCtx.createBufferSource(); ns.buffer = nb; ns.loop = true;
+    windFilter = audioCtx.createBiquadFilter(); windFilter.type = "bandpass"; windFilter.Q.value = 0.6;
+    windGain = audioCtx.createGain(); windGain.gain.value = 0;
+    ns.connect(windFilter); windFilter.connect(windGain); windGain.connect(audioCtx.destination); ns.start();
   } catch (e) {}
 }
 
@@ -512,7 +519,7 @@ function playCollisionSound(strength = 1) {
 document.getElementById("muteBtn").addEventListener("click", () => {
   muted = !muted;
   document.getElementById("muteBtn").textContent = muted ? "🔇" : "🔊";
-  if (engineGain && muted) engineGain.gain.value = 0;
+  if (engineGain && muted) engineGain.gain.value = 0; if (windGain && muted) windGain.gain.value = 0;
 });
 
 /* =========================================================================
@@ -637,7 +644,7 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio, innerWidth < 900 ? 1.5 : 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.24; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMappingExposure = 1.05; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 mount.appendChild(renderer.domElement);
 
 const skyCanvas = document.createElement("canvas");
@@ -677,7 +684,7 @@ const sunOrb = new THREE.Mesh(
 sunOrb.position.set(-440, 135, 220);
 scene.add(sunOrb);
 
-scene.add(new THREE.HemisphereLight(0xffcf99, 0x1e2c4a, 2.0));
+scene.add(new THREE.HemisphereLight(0xffcf99, 0x1e2c4a, 1.5));
 const sun = new THREE.DirectionalLight(0xffb56b, 3.2);
 sun.position.set(-180, 110, 110);
 sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);var sc=sun.shadow.camera;sc.left=-45;sc.right=45;sc.top=45;sc.bottom=-45;sc.near=10;sc.far=400;sun.shadow.bias=-0.0004;sun.shadow.normalBias=0.05;scene.add(sun);scene.add(sun.target);
@@ -697,7 +704,7 @@ function mat(color, roughness = 0.85, metalness = 0) {
   return m;
 }
 
-const asphaltMat = (function(){ const t = makeAsphaltTexture(); return new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 0.6, roughness: 0.4, metalness: 0.2, envMapIntensity: 1.3 }); })();
+const asphaltMat = (function(){ const t = makeAsphaltTexture(); return new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 0.6, roughness: 0.78, metalness: 0.0, envMapIntensity: 0.9 }); t.anisotropy = renderer.capabilities.getMaxAnisotropy(); })();
 const sidewalkMat = new THREE.MeshStandardMaterial({ map: makeCobbleTexture(), roughness: 0.9 });
 const curbMat = mat(0xd8cfc0, 0.85);
 const whitePaint = mat(0xf0ede6, 0.7);
@@ -1942,6 +1949,7 @@ function updateRaceCamera(dt, boosting, drifting) {
   camera.updateProjectionMatrix();
 }
 
+let lastGear = 0, shiftTimer = 0, pitch = 0;
 function update(dt) { sun.target.position.copy(playerMesh.position); sun.position.set(playerMesh.position.x - 180, 110, playerMesh.position.z + 110);
   if (collisionCooldown > 0) collisionCooldown -= dt;
   if (impactShake > 0) impactShake = Math.max(0, impactShake - dt * 2.5);
@@ -1952,7 +1960,7 @@ function update(dt) { sun.target.position.copy(playerMesh.position); sun.positio
   }
 
   if (mode === "garage") {
-    garageAngle += dt * 0.38; { const mb = playerMesh.userData.bike; if (mb) { wheelieAng = 0; mb.rotation.x = 0; mb.position.set(0, 0, 0); } }
+    garageAngle += dt * 0.38; playerMesh.rotation.x = 0; pitch = 0; { const mb = playerMesh.userData.bike; if (mb) { wheelieAng = 0; mb.rotation.x = 0; mb.position.set(0, 0, 0); } }
     const dist = selectedCar.type === "moto" ? 5.6 : 8.4;
     _tmpVecB.set(
       playerMesh.position.x + Math.sin(garageAngle) * dist,
@@ -1980,6 +1988,7 @@ function update(dt) { sun.target.position.copy(playerMesh.position); sun.positio
     return;
   }
 
+  if (windGain && (mode !== "racing" || muted)) windGain.gain.value = 0;
   if (mode !== "racing") return;
 
   elapsed += dt;
@@ -1992,10 +2001,15 @@ function update(dt) { sun.target.position.copy(playerMesh.position); sun.positio
 
   if (boostFlash > 0) boostFlash = Math.max(0, boostFlash - dt);
 
-  if (accel) speed += selectedCar.accel * dt;
-  else speed -= 22 * dt;
+  const rt0 = Math.min(1, speed / selectedCar.maxSpeed);
+  const gearNow = Math.min(5, Math.floor(rt0 * 6));
+  if (gearNow !== lastGear) { if (gearNow > lastGear) shiftTimer = 0.14; lastGear = gearNow; }
+  shiftTimer = Math.max(0, shiftTimer - dt);
+  const prevSpeed = speed;
+  if (accel) speed += selectedCar.accel * (1.3 - 0.9 * rt0 * rt0) * (shiftTimer > 0 ? 0.2 : 1) * dt;
+  else speed -= (8 + 45 * rt0 * rt0) * dt; // frein moteur + air
 
-  if (brake && !drifting) speed -= 145 * dt;
+  if (brake && !drifting) speed -= 80 * dt;
   if (drifting) {
     speed -= 14 * dt;
     driftTime += dt;
@@ -2017,9 +2031,15 @@ function update(dt) { sun.target.position.copy(playerMesh.position); sun.positio
   steerInput = THREE.MathUtils.damp(steerInput, steer, drifting ? 5.0 : 7.5, dt);
 
   const maxLane = ROAD_WIDTH * 0.5 - 2.6;
-  const speedFactor = 0.4 + speed / 190;
+  const speedFactor = Math.min(1, speed / 45) * (1.25 - 0.45 * Math.min(1, speed / 300)); // pas de glisse à l’arrêt
   lateral += steerInput * speedFactor * selectedCar.handling * (drifting ? 1.28 : 1) * dt;
-  lateral *= Math.pow(0.985, dt * 60);
+  { // force centrifuge : la voiture est poussée vers l’extérieur du virage
+    const a = frameAt(progress), nx = a.normal.x, nz = a.normal.z;
+    const b = frameAt(progress + 8 / TRACK_LENGTH);
+    const curv = (b.tangent.x * nx + b.tangent.z * nz) / 8, v = speed / 3.6;
+    const lim = 0.65 * selectedCar.handling * speedFactor;
+    lateral -= THREE.MathUtils.clamp(curv * v * v * 0.3, -lim, lim) * dt;
+  }
   lateral = THREE.MathUtils.clamp(lateral, -maxLane, maxLane);
 
   if (Math.abs(lateral) > maxLane - 0.8) speed = Math.max(0, speed - 22 * dt);
@@ -2110,6 +2130,12 @@ function update(dt) { sun.target.position.copy(playerMesh.position); sun.positio
     : steerInput * 0.08 * (speed / 220);
 
   setVehicleOnTrack(playerMesh, progress, lateral, driftYaw, bodyRoll);
+  { const acc = (speed - prevSpeed) / Math.max(dt, 0.001);
+    const target = selectedCar.type === "moto" ? 0 : THREE.MathUtils.clamp(acc * 0.0006, -0.045, 0.028);
+    pitch = THREE.MathUtils.damp(pitch, target, 7, dt);
+    playerMesh.rotation.order = "YXZ"; playerMesh.rotation.x = pitch; }
+  if (windGain && !muted) { const k = speed / 300; windGain.gain.value = 0.09 * k * k + (drifting ? 0.06 : 0); windFilter.frequency.value = drifting ? 1800 : 300 + 900 * k; }
+  document.getElementById("hudGear").textContent = speed < 1 ? "N" : String(gearNow + 1);
   { const mb = playerMesh.userData.bike; if (mb) { const wk = (keys.KeyX || wheelieActive) && speed > 40 && accel; wheelieAng += ((wk ? 0.6 : 0) - wheelieAng) * Math.min(1, dt * 4.5); if (wk) driftTime += dt * 0.8; const c = Math.cos(wheelieAng), sn = Math.sin(wheelieAng); mb.rotation.x = wheelieAng; mb.position.set(0, 0.44 - (0.44 * c - 1.08 * sn), 1.08 - (0.44 * sn + 1.08 * c)); } }
   playerMesh.userData.flames.visible = boosting; boostLight.position.copy(playerMesh.position); boostLight.position.y = 1.5; boostLight.intensity = boosting ? 200 : 0;
   if (boosting) {
